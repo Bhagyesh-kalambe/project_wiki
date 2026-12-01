@@ -1,0 +1,2092 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Document - Project Wiki{% endblock %}
+
+{% block head_include %}
+{{ include_style('tiptap_editor.bundle.css') }}
+{% endblock %}
+
+{% block page_content %}
+<div class="pw-doc-container">
+	<div class="pw-doc-topbar">
+		<div class="pw-doc-nav-row">
+			<a href="/project-wiki" id="btn-back" class="btn btn-default btn-sm">← Back</a>
+			<div id="pw-doc-breadcrumb" class="pw-doc-breadcrumb">
+				<a href="/project-wiki">Projects</a>
+			</div>
+			<a href="#" id="btn-view-download" class="btn btn-primary btn-sm" style="display:none;margin-left:auto;">Download (.docx)</a>
+		</div>
+		<div class="pw-doc-title-bar">
+			<input type="text" id="pw-doc-title" class="pw-doc-title-input" placeholder="Untitled Document" />
+			<div class="pw-doc-actions">
+				<span id="pw-perm-badge" class="pw-perm-pill"></span>
+				<button type="button" class="btn btn-primary btn-sm" id="btn-save" style="display:none;">Save</button>
+				<button type="button" class="btn btn-default btn-sm" id="btn-release-lock" style="display:none;"
+					title="Release edit lock so others can edit">Done Editing</button>
+				<button type="button" class="btn btn-warning btn-sm" id="btn-suggest-mode" style="display:none;">Suggest
+					Changes</button>
+				<button type="button" class="btn btn-primary btn-sm" id="btn-submit-suggestion"
+					style="display:none;">Submit Suggestion</button>
+				<button type="button" class="btn btn-default btn-sm" id="btn-cancel-suggestion"
+					style="display:none;">Cancel</button>
+				<button type="button" class="btn btn-default btn-sm" id="btn-share"
+					style="display:none;">Permissions</button>
+				<button type="button" class="btn btn-default btn-sm" id="btn-comments">Comments</button>
+				<button type="button" class="btn btn-default btn-sm" id="btn-suggestions">Suggestions</button>
+				<button type="button" class="btn btn-default btn-sm" id="btn-versions">History</button>
+				<button type="button" class="btn btn-danger btn-sm" id="btn-delete"
+					style="display:none;">Delete</button>
+			</div>
+		</div>
+		<div id="pw-doc-status" class="pw-doc-status">Loading document...</div>
+		<div id="pw-lock-banner" class="pw-lock-banner" style="display:none;">
+			<div id="pw-lock-msg" class="pw-lock-msg"></div>
+			<div class="pw-lock-actions">
+				<button type="button" class="btn btn-xs btn-default" id="btn-lock-check" style="display:none;">Check
+					Lock</button>
+				<button type="button" class="btn btn-xs btn-primary" id="btn-lock-claim" style="display:none;">Load
+					Latest &amp; Edit</button>
+			</div>
+		</div>
+	</div>
+
+	<div class="pw-doc-layout" id="pw-doc-layout">
+		<div class="pw-doc-main">
+			<div id="pw-editor-container"></div>
+		</div>
+
+		<!-- Right-Side Permissions Panel -->
+		<aside class="pw-perm-panel" id="pw-perm-panel" style="display:none;">
+			<div class="pw-perm-panel-head">
+				<div>
+					<h3>Document Permissions</h3>
+					<div id="pw-perm-summary" class="pw-perm-summary">Loading...</div>
+				</div>
+				<button type="button" class="pw-close-btn" id="btn-close-perm-panel" title="Hide panel">x</button>
+			</div>
+
+			<div id="pw-visibility-box" class="pw-vis-box">
+				<label class="pw-vis-opt">
+					<input type="radio" name="pw-visibility" value="1" checked />
+					<div>
+						<strong>Only selected members</strong>
+						<div class="pw-vis-desc">Only you and permitted members below can see this document.</div>
+					</div>
+				</label>
+				<label class="pw-vis-opt" id="pw-vis-all-wrap">
+					<input type="radio" name="pw-visibility" value="0" />
+					<div>
+						<strong>All project members</strong>
+						<div class="pw-vis-desc">All project members get Read access by default; customize below if
+							needed.</div>
+					</div>
+				</label>
+			</div>
+
+			<div class="pw-perm-search-wrap">
+				<input type="text" id="pw-perm-search" class="form-control input-sm"
+					placeholder="Filter members by name or role..." />
+			</div>
+
+			<div id="pw-perm-members-list" class="pw-perm-members-list">
+				<p class="text-muted" style="font-size:12.5px;">Loading members...</p>
+			</div>
+		</aside>
+	</div>
+
+	<!-- Comments Drawer -->
+	<div class="pw-drawer" id="comments-panel" style="display:none;">
+		<div class="pw-modal-head">
+			<h3>Review Comments</h3>
+			<button type="button" class="pw-close-btn"
+				onclick="document.getElementById('comments-panel').style.display='none'">✕</button>
+		</div>
+		<div id="comments-list"></div>
+		<div id="comment-compose" class="pw-comment-compose-wrap" style="display:none;">
+			<div id="comment-mention-popup" class="pw-comment-mention-popup"></div>
+			<textarea id="comment-text" class="form-control" rows="3"
+				placeholder="Write a comment... (type @ to tag a member)"></textarea>
+			<button type="button" class="btn btn-primary btn-sm" id="btn-add-comment" style="margin-top:8px;">Post
+				Comment</button>
+		</div>
+	</div>
+
+	<!-- Suggestions Drawer -->
+	<div class="pw-drawer" id="suggestions-panel" style="display:none;">
+		<div class="pw-modal-head">
+			<h3>Suggested Modifications</h3>
+			<button type="button" class="pw-close-btn"
+				onclick="document.getElementById('suggestions-panel').style.display='none'">✕</button>
+		</div>
+		<div id="suggestions-list"></div>
+	</div>
+
+	<!-- Version History Drawer -->
+	<div class="pw-drawer" id="versions-panel" style="display:none;">
+		<div class="pw-modal-head">
+			<h3>Version History</h3>
+			<button type="button" class="pw-close-btn"
+				onclick="document.getElementById('versions-panel').style.display='none'">x</button>
+		</div>
+		<div id="versions-list"></div>
+	</div>
+
+	<!-- Version Preview & Comparison Modal -->
+	<div class="pw-modal" id="version-preview-modal" style="display:none;">
+		<div class="pw-modal-card pw-sc-card">
+			<div class="pw-modal-head">
+				<div>
+					<h3 id="vp-title">Version Comparison</h3>
+					<div id="vp-meta" class="pw-doc-status"></div>
+				</div>
+				<button type="button" class="pw-close-btn"
+					onclick="document.getElementById('version-preview-modal').style.display='none'">x</button>
+			</div>
+			<div class="pw-sc-grid">
+				<div class="pw-sc-pane">
+					<div class="pw-sc-pane-head">
+						<span id="vp-snap-label">Snapshot</span>
+						<span id="vp-snap-title" class="pw-sc-title-tag"></span>
+					</div>
+					<div id="vp-content" class="pw-sc-content"></div>
+				</div>
+				<div class="pw-sc-pane">
+					<div class="pw-sc-pane-head pw-sc-pane-head-new">
+						<span id="vp-cur-label">Current Document</span>
+						<span id="vp-cur-title" class="pw-sc-title-tag"></span>
+					</div>
+					<div id="vp-cur-content" class="pw-sc-content"></div>
+				</div>
+			</div>
+			<div class="pw-vp-footer">
+				<button type="button" class="btn btn-primary btn-sm" id="btn-vp-restore" style="display:none;">Restore
+					This Version</button>
+				<button type="button" class="btn btn-default btn-sm"
+					onclick="document.getElementById('version-preview-modal').style.display='none'">Close</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- Suggestion Side-by-Side Comparison Modal -->
+	<div class="pw-modal" id="suggestion-compare-modal" style="display:none;">
+		<div class="pw-modal-card pw-sc-card">
+			<div class="pw-modal-head">
+				<div>
+					<h3 id="sc-summary">Compare Suggestion</h3>
+					<div id="sc-meta" class="pw-doc-status"></div>
+				</div>
+				<button type="button" class="pw-close-btn"
+					onclick="document.getElementById('suggestion-compare-modal').style.display='none'">x</button>
+			</div>
+			<div class="pw-sc-grid">
+				<div class="pw-sc-pane">
+					<div class="pw-sc-pane-head">
+						<span>Previous / Current Document</span>
+						<span id="sc-cur-title" class="pw-sc-title-tag"></span>
+					</div>
+					<div id="sc-cur-content" class="pw-sc-content"></div>
+				</div>
+				<div class="pw-sc-pane">
+					<div class="pw-sc-pane-head pw-sc-pane-head-new">
+						<span>Suggested Version</span>
+						<span id="sc-prop-title" class="pw-sc-title-tag"></span>
+					</div>
+					<div id="sc-prop-content" class="pw-sc-content"></div>
+				</div>
+			</div>
+			<div class="pw-sc-footer">
+				<span id="sc-lock-hint" class="text-muted"
+					style="font-size:12px;margin-right:auto;display:none;"></span>
+				<button type="button" class="btn btn-primary btn-sm" id="btn-sc-append"
+					style="display:none;">Append</button>
+				<button type="button" class="btn btn-success btn-sm" id="btn-sc-overwrite"
+					style="display:none;">Overwrite</button>
+				<button type="button" class="btn btn-danger btn-sm" id="btn-sc-reject"
+					style="display:none;">Reject</button>
+				<button type="button" class="btn btn-default btn-sm"
+					onclick="document.getElementById('suggestion-compare-modal').style.display='none'">Close</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	.pw-doc-container {
+		width: 100%;
+		max-width: 100%;
+		margin: 0 auto;
+		padding: 16px clamp(16px, 2.5vw, 32px);
+		box-sizing: border-box;
+	}
+
+	.pw-doc-layout {
+		display: flex;
+		gap: 16px;
+		align-items: flex-start;
+	}
+
+	.pw-doc-main {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.pw-perm-panel {
+		width: 340px;
+		flex-shrink: 0;
+		background: #ffffff;
+		border: 1px solid #d1d5db;
+		border-radius: 10px;
+		padding: 16px;
+		position: sticky;
+		top: 16px;
+		max-height: calc(100vh - 32px);
+		display: flex;
+		flex-direction: column;
+	}
+
+	@media (max-width: 980px) {
+		.pw-doc-layout {
+			flex-direction: column;
+		}
+
+		.pw-perm-panel {
+			width: 100%;
+			position: static;
+			max-height: none;
+		}
+	}
+
+	.pw-perm-panel-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		margin-bottom: 12px;
+	}
+
+	.pw-perm-panel-head h3 {
+		margin: 0;
+		font-size: 1rem;
+		font-weight: 700;
+		color: #0f172a;
+	}
+
+	.pw-perm-summary {
+		font-size: 12px;
+		color: #2563eb;
+		font-weight: 600;
+		margin-top: 2px;
+	}
+
+	.pw-vis-box {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px;
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		margin-bottom: 12px;
+	}
+
+	.pw-vis-opt {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		cursor: pointer;
+		margin: 0;
+		font-weight: 400;
+		font-size: 12.5px;
+	}
+
+	.pw-vis-opt input {
+		margin-top: 3px;
+	}
+
+	.pw-vis-desc {
+		font-size: 11.5px;
+		color: #64748b;
+	}
+
+	.pw-perm-search-wrap {
+		margin-bottom: 10px;
+	}
+
+	.pw-perm-members-list {
+		overflow-y: auto;
+		flex: 1;
+		max-height: 460px;
+	}
+
+	.pw-perm-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 4px;
+		border-bottom: 1px solid #f1f5f9;
+	}
+
+	.pw-perm-row:last-child {
+		border-bottom: none;
+	}
+
+	.pw-perm-user {
+		min-width: 0;
+		flex: 1;
+	}
+
+	.pw-perm-name {
+		font-size: 13px;
+		font-weight: 600;
+		color: #0f172a;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.pw-perm-role {
+		font-size: 11.5px;
+		color: #64748b;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.pw-perm-select {
+		width: 122px !important;
+		flex-shrink: 0;
+		font-size: 12px;
+		height: 30px;
+		padding: 2px 26px 2px 8px;
+		cursor: pointer;
+		appearance: none;
+		-webkit-appearance: none;
+		-moz-appearance: none;
+		background-color: #ffffff;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 8px center;
+		background-size: 12px 12px;
+	}
+
+	.pw-perm-select.has-access {
+		border-color: #2563eb;
+		background-color: #eff6ff;
+		color: #1d4ed8;
+		font-weight: 600;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+	}
+
+	.pw-doc-topbar {
+		margin-bottom: 12px;
+	}
+
+	.pw-doc-nav-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 8px;
+		flex-wrap: wrap;
+	}
+
+	.pw-doc-breadcrumb {
+		font-size: 13px;
+		color: #64748b;
+	}
+
+	.pw-doc-breadcrumb a {
+		color: #2563eb;
+		text-decoration: none;
+	}
+
+	.pw-doc-title-bar {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.pw-doc-title-input {
+		font-size: 1.55rem;
+		font-weight: 700;
+		border: none;
+		outline: none;
+		background: transparent;
+		flex: 1;
+		min-width: 240px;
+	}
+
+	.pw-doc-actions {
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.pw-perm-pill {
+		padding: 3px 10px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 600;
+		background: #eff6ff;
+		color: #1d4ed8;
+	}
+
+	.pw-doc-status {
+		font-size: 12.5px;
+		color: #64748b;
+		margin-top: 4px;
+	}
+
+	.pw-lock-banner {
+		margin-top: 10px;
+		padding: 10px 14px;
+		border-radius: 8px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+		font-size: 13px;
+		font-weight: 500;
+	}
+
+	.pw-lock-banner.locked {
+		background: #fffbeb;
+		border: 1px solid #fcd34d;
+		color: #92400e;
+	}
+
+	.pw-lock-banner.unlocked {
+		background: #ecfdf5;
+		border: 1px solid #86efac;
+		color: #166534;
+	}
+
+	.pw-lock-msg {
+		flex: 1;
+		min-width: 220px;
+	}
+
+	.pw-lock-actions {
+		display: flex;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.pw-modal {
+		position: fixed;
+		inset: 0;
+		background: rgba(15, 23, 42, 0.5);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 1050;
+	}
+
+	.pw-modal-card {
+		background: #ffffff;
+		border-radius: 12px;
+		width: 540px;
+		max-width: 94%;
+		max-height: 82vh;
+		overflow-y: auto;
+		padding: 20px;
+	}
+
+	.pw-modal-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 14px;
+	}
+
+	.pw-modal-head h3 {
+		margin: 0;
+		font-size: 1.1rem;
+		font-weight: 700;
+	}
+
+	.pw-close-btn {
+		border: none;
+		background: transparent;
+		font-size: 1.1rem;
+		cursor: pointer;
+	}
+
+	.pw-share-controls {
+		display: grid;
+		grid-template-columns: 1.4fr 1fr auto;
+		gap: 8px;
+	}
+
+	@media (max-width: 600px) {
+		.pw-share-controls {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.pw-share-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 0;
+		border-bottom: 1px solid #f1f5f9;
+	}
+
+	.pw-drawer {
+		position: fixed;
+		top: 0;
+		right: 0;
+		width: 380px;
+		max-width: 95vw;
+		height: 100vh;
+		background: #ffffff;
+		border-left: 1px solid #e2e8f0;
+		box-shadow: -6px 0 24px rgba(15, 23, 42, 0.12);
+		z-index: 1045;
+		padding: 20px;
+		overflow-y: auto;
+	}
+
+	.pw-drawer-item {
+		padding: 12px;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		margin-bottom: 10px;
+		background: #f8fafc;
+	}
+
+	.pw-drawer-meta {
+		font-size: 11.5px;
+		color: #64748b;
+		margin-top: 6px;
+	}
+
+	.pw-vp-card {
+		width: 820px;
+		max-width: 95vw;
+		max-height: 88vh;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.pw-vp-content {
+		flex: 1;
+		overflow-y: auto;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		padding: 24px 32px;
+		background: #fff;
+		margin: 12px 0;
+		line-height: 1.65;
+	}
+
+	.pw-vp-content table {
+		border-collapse: collapse;
+		width: 100%;
+	}
+
+	.pw-vp-content th,
+	.pw-vp-content td {
+		border: 1px solid #cbd5e1;
+		padding: 8px 10px;
+	}
+
+	.pw-vp-content img {
+		max-width: 100%;
+	}
+
+	.pw-vp-footer {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
+	}
+
+	.pw-sc-card {
+		width: 1080px;
+		max-width: 96vw;
+		max-height: 90vh;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.pw-sc-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 14px;
+		flex: 1;
+		min-height: 0;
+		margin: 12px 0;
+	}
+
+	@media (max-width: 780px) {
+		.pw-sc-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.pw-sc-pane {
+		display: flex;
+		flex-direction: column;
+		border: 1px solid #cbd5e1;
+		border-radius: 8px;
+		background: #fff;
+		min-height: 280px;
+		max-height: 62vh;
+		overflow: hidden;
+	}
+
+	.pw-sc-pane-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		padding: 9px 12px;
+		background: #f8fafc;
+		border-bottom: 1px solid #e2e8f0;
+		font-size: 12.5px;
+		font-weight: 700;
+		color: #334155;
+	}
+
+	.pw-sc-pane-head-new {
+		background: #f0fdf4;
+		color: #166534;
+	}
+
+	.pw-sc-title-tag {
+		font-weight: 500;
+		font-size: 12px;
+		color: #475569;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		max-width: 220px;
+	}
+
+	.pw-sc-content {
+		flex: 1;
+		overflow-y: auto;
+		padding: 16px 20px;
+		line-height: 1.65;
+		font-size: 14px;
+	}
+
+	.pw-sc-content table {
+		border-collapse: collapse;
+		width: 100%;
+	}
+
+	.pw-sc-content th,
+	.pw-sc-content td {
+		border: 1px solid #cbd5e1;
+		padding: 6px 8px;
+	}
+
+	.pw-sc-content img {
+		max-width: 100%;
+	}
+
+	.pw-diff-rem {
+		background: #fef2f2;
+		border-left: 3px solid #ef4444;
+		padding-left: 8px;
+		margin: 4px 0;
+		border-radius: 3px;
+	}
+
+	.pw-diff-add {
+		background: #f0fdf4;
+		border-left: 3px solid #22c55e;
+		padding-left: 8px;
+		margin: 4px 0;
+		border-radius: 3px;
+	}
+
+	.pw-sc-footer {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.pw-drawer-item.pw-sug-clickable {
+		cursor: pointer;
+		transition: border-color 0.15s, background 0.15s;
+	}
+
+	.pw-drawer-item.pw-sug-clickable:hover {
+		border-color: #2563eb;
+		background: #eff6ff;
+	}
+
+	/* Clean full-page read-only view (?mode=view): only Back button, Download button, and full document */
+	.pw-doc-container.pw-view-page {
+		padding: 16px clamp(16px, 3vw, 40px) 40px;
+	}
+
+	.pw-doc-container.pw-view-page #pw-doc-breadcrumb,
+	.pw-doc-container.pw-view-page .pw-doc-actions,
+	.pw-doc-container.pw-view-page #pw-doc-status,
+	.pw-doc-container.pw-view-page #pw-lock-banner,
+	.pw-doc-container.pw-view-page #pw-perm-panel,
+	.pw-doc-container.pw-view-page .pw-ribbon,
+	.pw-doc-container.pw-view-page .pw-status-bar {
+		display: none !important;
+	}
+
+	.pw-doc-container.pw-view-page .pw-doc-title-input {
+		font-size: 1.85rem;
+		padding: 4px 0 12px;
+		border-bottom: 1px solid #e2e8f0;
+		margin-bottom: 14px;
+		width: 100%;
+	}
+
+	.pw-doc-container.pw-view-page .pw-word-shell {
+		border: none;
+		background: transparent;
+	}
+
+	.pw-doc-container.pw-view-page .pw-canvas-scroller {
+		background: transparent;
+		padding: 0;
+		overflow: visible;
+	}
+
+	.pw-doc-container.pw-view-page .pw-page-canvas {
+		width: 100%;
+		max-width: 100%;
+		min-height: calc(100vh - 180px);
+		margin: 0;
+		box-shadow: none;
+		border: 1px solid #e2e8f0;
+		border-radius: 10px;
+		padding: 28px clamp(20px, 4vw, 48px);
+		background: #ffffff;
+	}
+
+	.pw-btn-badge {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 5px;
+		margin-left: 5px;
+		border-radius: 999px;
+		font-size: 11px;
+		font-weight: 700;
+		background: #2563eb;
+		color: #ffffff;
+		line-height: 1;
+	}
+
+	.pw-btn-badge-warn {
+		background: #d97706;
+		color: #ffffff;
+	}
+
+	.pw-btn-badge-muted {
+		background: #64748b;
+		color: #ffffff;
+	}
+
+	.pw-comment-compose-wrap {
+		position: relative;
+		margin-top: 14px;
+	}
+
+	.pw-comment-mention-popup {
+		position: fixed;
+		width: 290px;
+		max-width: calc(100vw - 24px);
+		max-height: 205px;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		background: #ffffff;
+		border: 1px solid #cbd5e1;
+		border-radius: 8px;
+		box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+		z-index: 1090;
+		padding: 4px;
+		display: none;
+	}
+</style>
+{% endblock %}
+
+{% block script %}
+{{ include_script('tiptap_editor.bundle.js') }}
+<script>
+	frappe.ready(function () {
+		const params = new URLSearchParams(window.location.search);
+		const docName = params.get('name');
+		const isViewOnlyMode = params.get('mode') === 'view';
+		if (!docName) {
+			window.location.href = '/project-wiki';
+			return;
+		}
+		if (isViewOnlyMode) {
+			document.querySelector('.pw-doc-container')?.classList.add('pw-view-page');
+			const dlBtn = document.getElementById('btn-view-download');
+			if (dlBtn) {
+				dlBtn.href = '/api/method/project_wiki.api.documents.download_docx?name=' + encodeURIComponent(docName);
+				dlBtn.style.display = 'inline-block';
+			}
+		}
+
+		let currentDoc = null;
+		let editorApi = null;
+		let autoSaveTimer = null;
+		let inSuggestMode = false;
+		let isSaving = false;
+		let pendingSave = null;
+		let conflictLocked = false;
+		const lockToken = (window.crypto && crypto.randomUUID)
+			? crypto.randomUUID()
+			: ('pw-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+		let hasWriteLock = false;
+		let lockHeartbeatTimer = null;
+		let lockPollTimer = null;
+		let lastLockHolderName = null;
+
+		function stopLockTimers() {
+			if (lockHeartbeatTimer) { clearInterval(lockHeartbeatTimer); lockHeartbeatTimer = null; }
+			if (lockPollTimer) { clearInterval(lockPollTimer); lockPollTimer = null; }
+		}
+
+		function applyLockUI(lockStatus) {
+			if (!currentDoc) return;
+			const banner = document.getElementById('pw-lock-banner');
+			const msgEl = document.getElementById('pw-lock-msg');
+			const checkBtn = document.getElementById('btn-lock-check');
+			const claimBtn = document.getElementById('btn-lock-claim');
+			const saveBtn = document.getElementById('btn-save');
+			const relBtn = document.getElementById('btn-release-lock');
+			const titleInput = document.getElementById('pw-doc-title');
+
+			const canEditNow = Boolean(currentDoc.can_write && hasWriteLock && !inSuggestMode);
+			if (!inSuggestMode) {
+				titleInput.readOnly = !canEditNow;
+			}
+			saveBtn.style.display = canEditNow ? '' : 'none';
+			relBtn.style.display = canEditNow ? '' : 'none';
+
+			if (hasWriteLock) {
+				banner.style.display = 'none';
+				lastLockHolderName = null;
+				return;
+			}
+
+			if (isViewOnlyMode) {
+				if (lockStatus && lockStatus.locked && !lockStatus.locked_by_me) {
+					const holderName = lockStatus.locked_by_name || lockStatus.locked_by || 'Another user';
+					banner.className = 'pw-lock-banner locked';
+					banner.style.display = 'flex';
+					msgEl.textContent = `${holderName} is currently editing this document. View-Only mode active.`;
+					checkBtn.style.display = 'none';
+					claimBtn.style.display = 'none';
+				} else {
+					banner.style.display = 'none';
+				}
+				return;
+			}
+
+			if (lockStatus && lockStatus.locked && !lockStatus.locked_by_me) {
+				const holderName = lockStatus.locked_by_name || lockStatus.locked_by || 'Another user';
+				lastLockHolderName = holderName;
+				banner.className = 'pw-lock-banner locked';
+				banner.style.display = 'flex';
+				if (lockStatus.locked_by_same_user_other_tab) {
+					msgEl.textContent = 'Locked in another browser tab — You already have this document open for editing elsewhere. Read-Only view is active here.';
+				} else if (currentDoc.can_write) {
+					msgEl.textContent = `Locked by ${holderName} — ${holderName} is currently editing this document. You are in Read-Only view until they save/close or the lock expires.`;
+				} else {
+					msgEl.textContent = `${holderName} is currently editing this document.`;
+				}
+				checkBtn.style.display = currentDoc.can_write ? '' : 'none';
+				claimBtn.style.display = 'none';
+			} else if (currentDoc.can_write && !hasWriteLock) {
+				banner.className = 'pw-lock-banner unlocked';
+				banner.style.display = 'flex';
+				msgEl.textContent = lastLockHolderName
+					? `${lastLockHolderName} finished editing. Load the latest version to start editing.`
+					: 'Read-Only view active. Click "Load Latest & Edit" to acquire the edit lock.';
+				checkBtn.style.display = 'none';
+				claimBtn.style.display = '';
+			} else {
+				banner.style.display = 'none';
+			}
+		}
+
+		function startLockPolling() {
+			stopLockTimers();
+			lockPollTimer = setInterval(() => {
+				if (!currentDoc || hasWriteLock) return;
+				frappe.call({
+					method: 'project_wiki.api.documents.get_document_lock_status',
+					args: { name: docName, lock_token: lockToken },
+					quiet: true,
+					callback: function (r) {
+						if (r.message) applyLockUI(r.message);
+					}
+				});
+			}, 5000);
+		}
+
+		function sendLockHeartbeatOnce() {
+			if (!currentDoc || !hasWriteLock) return;
+			frappe.call({
+				method: 'project_wiki.api.documents.heartbeat_document_lock',
+				args: { name: docName, lock_token: lockToken },
+				quiet: true,
+				callback: function (r) {
+					const st = r.message;
+					if (!st || !st.acquired) {
+						hasWriteLock = false;
+						if (autoSaveTimer) { clearTimeout(autoSaveTimer); autoSaveTimer = null; }
+						if (editorApi) editorApi.setEditable(false);
+						applyLockUI(st || { locked: false });
+						startLockPolling();
+					}
+				}
+			});
+		}
+
+		function startLockHeartbeat() {
+			stopLockTimers();
+			lockHeartbeatTimer = setInterval(sendLockHeartbeatOnce, 20000);
+		}
+
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'visible' && currentDoc && hasWriteLock) {
+				sendLockHeartbeatOnce();
+			}
+		});
+
+		function releaseLockBeacon() {
+			if (!hasWriteLock) return;
+			hasWriteLock = false;
+			stopLockTimers();
+			try {
+				fetch('/api/method/project_wiki.api.documents.release_document_lock', {
+					method: 'POST',
+					keepalive: true,
+					credentials: 'same-origin',
+					headers: {
+						'Content-Type': 'application/x-www-form-urlencoded',
+						'X-Frappe-CSRF-Token': (window.frappe && frappe.csrf_token) || '',
+					},
+					body: new URLSearchParams({ name: docName, lock_token: lockToken }).toString(),
+				});
+			} catch (e) { /* ignore unload errors */ }
+		}
+
+		window.addEventListener('pagehide', releaseLockBeacon);
+		document.getElementById('btn-back').addEventListener('click', releaseLockBeacon);
+
+		function sanitizeRichHtml(rawHtml) {
+			const doc = new DOMParser().parseFromString(String(rawHtml || ''), 'text/html');
+			const blockedTags = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'FORM', 'STYLE', 'LINK', 'META', 'BASE']);
+			const walk = (node) => {
+				for (const child of Array.from(node.children || [])) {
+					if (blockedTags.has(child.tagName)) {
+						child.remove();
+						continue;
+					}
+					for (const attr of Array.from(child.attributes || [])) {
+						const name = attr.name.toLowerCase();
+						const val = attr.value.trim();
+						if (name.startsWith('on') || name === 'srcdoc') {
+							child.removeAttribute(attr.name);
+						} else if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript:|vbscript:|data:(?!image\/(png|jpeg|gif|webp);base64,))/i.test(val)) {
+							child.removeAttribute(attr.name);
+						}
+					}
+					walk(child);
+				}
+			};
+			walk(doc.body);
+			return doc.body.innerHTML;
+		}
+
+		function closeDrawers() {
+			document.getElementById('comments-panel').style.display = 'none';
+			document.getElementById('suggestions-panel').style.display = 'none';
+			document.getElementById('versions-panel').style.display = 'none';
+		}
+
+		let mentionableUsers = [];
+
+		function filterMentionUsers(query) {
+			const q = String(query || '').trim().toLowerCase();
+			if (!q) return mentionableUsers;
+			return mentionableUsers.filter(u =>
+				(u.full_name || '').toLowerCase().includes(q) || (u.user || '').toLowerCase().includes(q)
+			);
+		}
+
+		function updateActivityBadges() {
+			if (!currentDoc) return;
+			const cBtn = document.getElementById('btn-comments');
+			const sBtn = document.getElementById('btn-suggestions');
+			const unseenC = Number(currentDoc.unseen_comment_count || 0);
+			const unseenS = Number(currentDoc.unseen_suggestion_count || 0);
+
+			if (unseenC > 0) {
+				cBtn.innerHTML = `Comments <span class="pw-btn-badge" title="${unseenC} unseen comment(s)">${unseenC}</span>`;
+			} else {
+				cBtn.textContent = 'Comments';
+			}
+
+			if (unseenS > 0) {
+				sBtn.innerHTML = `Suggestions <span class="pw-btn-badge pw-btn-badge-warn" title="${unseenS} unseen suggestion(s)">${unseenS}</span>`;
+			} else {
+				sBtn.textContent = 'Suggestions';
+			}
+		}
+
+		function markActivitySeen(kind) {
+			if (!currentDoc) return;
+			if (kind === 'comments') currentDoc.unseen_comment_count = 0;
+			if (kind === 'suggestions') currentDoc.unseen_suggestion_count = 0;
+			updateActivityBadges();
+			frappe.call({
+				method: 'project_wiki.api.documents.mark_doc_activity_seen',
+				args: { name: docName, kind },
+				quiet: true,
+				callback: function () {
+					if (window.ProjectWikiNotifications?.refresh) {
+						window.ProjectWikiNotifications.refresh();
+					}
+				}
+			});
+		}
+
+		function initEditor(editable) {
+			if (editorApi) editorApi.destroy();
+			editorApi = window.ProjectWikiTiptap.create('pw-editor-container', {
+				documentName: docName,
+				content: currentDoc.content || '',
+				title: currentDoc.title || 'Untitled',
+				editable: editable,
+				getMentionUsers: filterMentionUsers,
+				onChange: function () {
+					if (!currentDoc.can_write || !hasWriteLock || inSuggestMode || conflictLocked) return;
+					if (autoSaveTimer) clearTimeout(autoSaveTimer);
+					autoSaveTimer = setTimeout(() => saveDocument(false, 0), 2500);
+				}
+			});
+		}
+
+		function saveDocument(showToast, createVersion = 1, forceOverwrite = 0) {
+			if (isViewOnlyMode || !editorApi || !currentDoc || !currentDoc.can_write || !hasWriteLock) return;
+			if (conflictLocked && !forceOverwrite) return;
+			if (autoSaveTimer) {
+				clearTimeout(autoSaveTimer);
+				autoSaveTimer = null;
+			}
+			if (isSaving) {
+				pendingSave = {
+					showToast: Boolean(showToast || (pendingSave && pendingSave.showToast)),
+					createVersion: createVersion || (pendingSave ? pendingSave.createVersion : 0),
+					forceOverwrite: forceOverwrite || (pendingSave ? pendingSave.forceOverwrite : 0),
+				};
+				return;
+			}
+			isSaving = true;
+			const title = document.getElementById('pw-doc-title').value || 'Untitled Document';
+			const args = {
+				name: docName,
+				title: title,
+				content: editorApi.getHTML(),
+				create_version: createVersion,
+				expected_modified: currentDoc.modified,
+				force: forceOverwrite ? 1 : 0,
+				lock_token: lockToken,
+			};
+			if (createVersion) {
+				args.content_json = JSON.stringify(editorApi.getJSON());
+			}
+
+			frappe.call({
+				method: 'project_wiki.api.documents.save_document',
+				args: args,
+				callback: function (r) {
+					isSaving = false;
+					if (r.message) {
+						conflictLocked = false;
+						currentDoc.version = r.message.version;
+						currentDoc.modified = r.message.modified;
+						currentDoc.title = args.title;
+						currentDoc.content = args.content;
+						if (createVersion) {
+							document.getElementById('pw-doc-status').textContent = r.message.version_created
+								? `Version ${r.message.version} · Saved just now`
+								: `Version ${r.message.version} · No changes since last version`;
+						} else {
+							document.getElementById('pw-doc-status').textContent = r.message.modified
+								? `Version ${r.message.version} · Draft synced`
+								: `Version ${r.message.version}`;
+						}
+						if (showToast) {
+							frappe.show_alert({
+								message: r.message.version_created
+									? `Saved as Version ${r.message.version}`
+									: `No changes to save (Version ${r.message.version})`,
+								indicator: r.message.version_created ? 'green' : 'blue'
+							});
+						}
+						if (createVersion && r.message.version_created && document.getElementById('versions-panel').style.display !== 'none') {
+							loadVersions();
+						}
+					}
+					if (pendingSave) {
+						const next = pendingSave;
+						pendingSave = null;
+						saveDocument(next.showToast, next.createVersion, next.forceOverwrite);
+					}
+				},
+				error: function (r) {
+					isSaving = false;
+					pendingSave = null;
+					if (r && (r.status === 423 || (r.xhr && r.xhr.status === 423))) {
+						hasWriteLock = false;
+						if (editorApi) editorApi.setEditable(false);
+						frappe.call({
+							method: 'project_wiki.api.documents.get_document_lock_status',
+							args: { name: docName, lock_token: lockToken },
+							quiet: true,
+							callback: function (lr) {
+								applyLockUI(lr.message || { locked: false });
+								startLockPolling();
+							}
+						});
+					} else if (r && (r.status === 409 || (r.xhr && r.xhr.status === 409))) {
+						conflictLocked = true;
+						document.getElementById('pw-doc-status').textContent = 'Save paused — newer version exists on server';
+						frappe.show_alert({
+							message: 'Newer version exists on server. Your current edits remain on screen — click Save again or Load Latest.',
+							indicator: 'orange'
+						});
+					}
+				}
+			});
+		}
+
+		function claimLockAndLoadLatest(reloadContent) {
+			frappe.call({
+				method: 'project_wiki.api.documents.get_document',
+				args: { name: docName, lock_token: lockToken },
+				callback: function (r) {
+					if (!r.message) return;
+					currentDoc = r.message;
+					if (reloadContent) {
+						document.getElementById('pw-doc-title').value = currentDoc.title;
+						document.getElementById('pw-doc-status').textContent =
+							`Version ${currentDoc.version} · Owner: ${currentDoc.owner_name} · Updated ${frappe.datetime.prettyDate(currentDoc.modified)}`;
+					}
+					if (currentDoc.can_write) {
+						frappe.call({
+							method: 'project_wiki.api.documents.acquire_document_lock',
+							args: { name: docName, lock_token: lockToken },
+							callback: function (lr) {
+								const st = lr.message || {};
+								hasWriteLock = Boolean(st.acquired);
+								initEditor(hasWriteLock);
+								applyLockUI(st);
+								if (hasWriteLock) {
+									startLockHeartbeat();
+									if (reloadContent) {
+										frappe.show_alert({ message: 'Latest version loaded — edit lock acquired', indicator: 'green' });
+									}
+								} else {
+									startLockPolling();
+								}
+							}
+						});
+					} else {
+						hasWriteLock = false;
+						initEditor(false);
+						applyLockUI(currentDoc.lock || { locked: false });
+						startLockPolling();
+					}
+				}
+			});
+		}
+
+		document.getElementById('btn-lock-check').addEventListener('click', () => claimLockAndLoadLatest(true));
+		document.getElementById('btn-lock-claim').addEventListener('click', () => claimLockAndLoadLatest(true));
+		document.getElementById('btn-release-lock').addEventListener('click', function () {
+			if (!hasWriteLock) return;
+			const finishRelease = () => {
+				frappe.call({
+					method: 'project_wiki.api.documents.release_document_lock',
+					args: { name: docName, lock_token: lockToken },
+					callback: function () {
+						hasWriteLock = false;
+						stopLockTimers();
+						initEditor(false);
+						applyLockUI({ locked: false });
+						startLockPolling();
+						frappe.show_alert({ message: 'Edit lock released — switched to Read-Only view', indicator: 'blue' });
+					}
+				});
+			};
+			if (autoSaveTimer && editorApi) {
+				clearTimeout(autoSaveTimer);
+				autoSaveTimer = null;
+				frappe.call({
+					method: 'project_wiki.api.documents.save_document',
+					args: {
+						name: docName,
+						title: document.getElementById('pw-doc-title').value || 'Untitled Document',
+						content: editorApi.getHTML(),
+						content_json: JSON.stringify(editorApi.getJSON()),
+						create_version: 1,
+						expected_modified: currentDoc.modified,
+						lock_token: lockToken,
+					},
+					callback: function (r) {
+						if (r.message) {
+							currentDoc.version = r.message.version;
+							currentDoc.modified = r.message.modified;
+						}
+						finishRelease();
+					}
+				});
+			} else {
+				finishRelease();
+			}
+		});
+
+		frappe.call({
+			method: 'project_wiki.api.documents.get_document',
+			args: { name: docName, lock_token: lockToken },
+			callback: function (r) {
+				if (!r.message) return;
+				currentDoc = r.message;
+
+				const titleInput = document.getElementById('pw-doc-title');
+				titleInput.value = currentDoc.title;
+				titleInput.readOnly = true;
+
+				const backBtn = document.getElementById('btn-back');
+				const bc = document.getElementById('pw-doc-breadcrumb');
+				if (currentDoc.is_personal) {
+					backBtn.href = '/project-wiki/personal';
+					bc.innerHTML = `<a href="/project-wiki">Projects</a> / <a href="/project-wiki/personal">Personal Workspace</a> / ${frappe.utils.escape_html(currentDoc.title)}`;
+				} else {
+					backBtn.href = `/project-wiki/project?name=${encodeURIComponent(currentDoc.project)}`;
+					bc.innerHTML = `<a href="/project-wiki">Projects</a> / <a href="/project-wiki/project?name=${encodeURIComponent(currentDoc.project)}">${frappe.utils.escape_html(currentDoc.project)}</a> / ${frappe.utils.escape_html(currentDoc.title)}`;
+				}
+
+				document.getElementById('pw-perm-badge').textContent = isViewOnlyMode
+					? 'View Only'
+					: `${currentDoc.effective_permission} Access`;
+				document.getElementById('pw-doc-status').textContent = isViewOnlyMode
+					? `Version ${currentDoc.version} · Owner: ${currentDoc.owner_name} · Read-Only View · Updated ${frappe.datetime.prettyDate(currentDoc.modified)}`
+					: `Version ${currentDoc.version} · Owner: ${currentDoc.owner_name} · Updated ${frappe.datetime.prettyDate(currentDoc.modified)}`;
+
+				if (isViewOnlyMode) {
+					hasWriteLock = false;
+					initEditor(false);
+					if (currentDoc.has_unread_doc_mention) {
+						markActivitySeen('doc_mentions');
+					}
+					return;
+				}
+
+				if (currentDoc.can_review && !currentDoc.can_write) document.getElementById('btn-suggest-mode').style.display = '';
+				if (currentDoc.can_share) {
+					document.getElementById('btn-share').style.display = '';
+					document.getElementById('pw-perm-panel').style.display = 'flex';
+					loadPermissionsPanel();
+				}
+				if (currentDoc.can_delete) document.getElementById('btn-delete').style.display = '';
+				if (currentDoc.can_comment || currentDoc.can_review) document.getElementById('comment-compose').style.display = 'block';
+
+				updateActivityBadges();
+				frappe.call({
+					method: 'project_wiki.api.notifications.get_mentionable_users',
+					args: { document: docName },
+					callback: function (mr) {
+						mentionableUsers = mr.message || [];
+					}
+				});
+
+				if (currentDoc.can_write) {
+					frappe.call({
+						method: 'project_wiki.api.documents.acquire_document_lock',
+						args: { name: docName, lock_token: lockToken },
+						callback: function (lr) {
+							const st = lr.message || {};
+							hasWriteLock = Boolean(st.acquired);
+							initEditor(hasWriteLock);
+							applyLockUI(st);
+							if (hasWriteLock) {
+								startLockHeartbeat();
+							} else {
+								startLockPolling();
+							}
+						}
+					});
+				} else {
+					hasWriteLock = false;
+					initEditor(false);
+					applyLockUI(currentDoc.lock || { locked: false });
+					startLockPolling();
+				}
+
+				if (currentDoc.has_unread_doc_mention) {
+					markActivitySeen('doc_mentions');
+				}
+
+				const openDrawer = params.get('open');
+				if (openDrawer === 'comments') {
+					document.getElementById('comments-panel').style.display = 'block';
+					markActivitySeen('comments');
+					loadComments();
+				} else if (openDrawer === 'suggestions') {
+					document.getElementById('suggestions-panel').style.display = 'block';
+					markActivitySeen('suggestions');
+					loadSuggestions();
+				}
+			},
+			error: function (err) {
+				stopLockTimers();
+				const msg = window.ProjectWikiUI
+					? window.ProjectWikiUI.extractErrorMessage(err, 'You do not have permission to view this document, or it does not exist.')
+					: 'You do not have permission to view this document, or it does not exist.';
+				if (window.ProjectWikiUI && window.ProjectWikiUI.renderErrorCard) {
+					window.ProjectWikiUI.renderErrorCard('.pw-doc-container', {
+						title: 'Document Unavailable',
+						message: msg,
+						backUrl: '/project-wiki',
+						backLabel: '← Back to All Projects',
+					});
+				}
+			}
+		});
+
+		document.getElementById('pw-doc-title').addEventListener('input', function () {
+			if (!currentDoc?.can_write || !hasWriteLock || inSuggestMode || conflictLocked) return;
+			if (autoSaveTimer) clearTimeout(autoSaveTimer);
+			autoSaveTimer = setTimeout(() => saveDocument(false, 0), 2500);
+		});
+
+		document.getElementById('btn-save').addEventListener('click', () => {
+			if (hasWriteLock) saveDocument(true);
+		});
+		document.addEventListener('keydown', (e) => {
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+				e.preventDefault();
+				if (currentDoc?.can_write && hasWriteLock) saveDocument(true);
+			}
+		});
+
+		// Review suggestion mode — fetch latest server content first so suggestions don't revert newer edits
+		document.getElementById('btn-suggest-mode').addEventListener('click', function () {
+			frappe.call({
+				method: 'project_wiki.api.documents.get_document',
+				args: { name: docName, lock_token: lockToken },
+				callback: function (r) {
+					if (r.message) {
+						currentDoc = r.message;
+						document.getElementById('pw-doc-title').value = currentDoc.title;
+						document.getElementById('pw-doc-status').textContent =
+							`Version ${currentDoc.version} · Owner: ${currentDoc.owner_name} · Suggesting based on latest v${currentDoc.version}`;
+					}
+					inSuggestMode = true;
+					document.getElementById('pw-doc-title').readOnly = false;
+					document.getElementById('btn-suggest-mode').style.display = 'none';
+					document.getElementById('btn-submit-suggestion').style.display = '';
+					document.getElementById('btn-cancel-suggestion').style.display = '';
+					initEditor(true);
+					frappe.show_alert({ message: 'Latest document loaded. Edit draft and click Submit Suggestion.', indicator: 'blue' });
+				}
+			});
+		});
+
+		document.getElementById('btn-cancel-suggestion').addEventListener('click', function () {
+			inSuggestMode = false;
+			document.getElementById('pw-doc-title').value = currentDoc.title;
+			document.getElementById('pw-doc-title').readOnly = true;
+			document.getElementById('btn-suggest-mode').style.display = '';
+			document.getElementById('btn-submit-suggestion').style.display = 'none';
+			document.getElementById('btn-cancel-suggestion').style.display = 'none';
+			initEditor(false);
+		});
+
+		document.getElementById('btn-submit-suggestion').addEventListener('click', function () {
+			window.ProjectWikiUI.openModal({
+				title: 'Submit Suggested Modification',
+				subtitle: 'Your proposed changes will be sent to document editors for side-by-side review.',
+				submitLabel: 'Submit Suggestion',
+				fields: [
+					{
+						name: 'summary',
+						label: 'Summary of Changes',
+						type: 'textarea',
+						rows: 3,
+						required: true,
+						placeholder: 'Briefly explain what you added or updated...',
+					}
+				],
+				onSubmit: (vals, ctx) => {
+					ctx.setBusy(true, 'Submitting...');
+					frappe.call({
+						method: 'project_wiki.api.comments.suggest_modification',
+						args: {
+							document: docName,
+							summary: vals.summary.trim(),
+							proposed_title: document.getElementById('pw-doc-title').value,
+							proposed_content: editorApi.getHTML()
+						},
+						callback: function (r) {
+							if (r.message) {
+								ctx.close();
+								window.ProjectWikiUI.showAlert('Suggestion submitted for review!', 'green');
+								document.getElementById('btn-cancel-suggestion').click();
+							}
+						},
+						error: function (err) {
+							ctx.setBusy(false);
+							ctx.showError(window.ProjectWikiUI.extractErrorMessage(err, 'Could not submit suggestion.'));
+						}
+					});
+				}
+			});
+		});
+
+		document.getElementById('btn-delete').addEventListener('click', function () {
+			window.ProjectWikiUI.confirm({
+				title: 'Delete Document',
+				message: `Are you sure you want to permanently delete "${currentDoc?.title || 'this document'}"? This action cannot be undone.`,
+				confirmLabel: 'Delete Permanently',
+				danger: true,
+				onConfirm: () => {
+					frappe.call({
+						method: 'project_wiki.api.documents.delete_document',
+						args: { name: docName },
+						callback: function () {
+							window.location.href = currentDoc.project
+								? '/project-wiki/project?name=' + encodeURIComponent(currentDoc.project)
+								: '/project-wiki/personal';
+						},
+						error: (err) => window.ProjectWikiUI.showAlert(window.ProjectWikiUI.extractErrorMessage(err, 'Could not delete document.'), 'red')
+					});
+				}
+			});
+		});
+
+		// Right-Side Permissions Panel
+		let permMatrix = null;
+
+		function renderPermMembers() {
+			const list = document.getElementById('pw-perm-members-list');
+			if (!permMatrix) return;
+
+			const q = (document.getElementById('pw-perm-search').value || '').trim().toLowerCase();
+			const isRestricted = Boolean(Number(permMatrix.restrict_access));
+			const activeCount = permMatrix.members.filter(m => m.permission_level !== 'None').length;
+			const overrideCount = permMatrix.members.filter(m => m.permission_level === 'Write' || m.permission_level === 'Review').length;
+			const summary = document.getElementById('pw-perm-summary');
+			if (isRestricted) {
+				summary.textContent = activeCount
+					? `Restricted: Owner + ${activeCount} member${activeCount === 1 ? '' : 's'}`
+					: 'Private: Only you can see this';
+			} else {
+				summary.textContent = overrideCount
+					? `All project members: Read default (${overrideCount} Write/Review)`
+					: 'All project members: Read access';
+			}
+
+			const rows = permMatrix.members.filter(m => {
+				if (!q) return true;
+				return `${m.full_name} ${m.user} ${m.role}`.toLowerCase().includes(q);
+			});
+
+			if (!rows.length) {
+				list.innerHTML = '<p class="text-muted" style="font-size:12.5px;">No matching members found.</p>';
+				return;
+			}
+
+			list.innerHTML = rows.map(m => {
+				const effLevel = (!isRestricted && m.permission_level === 'None') ? 'Read' : m.permission_level;
+				return `
+			<div class="pw-perm-row">
+				<div class="pw-perm-user">
+					<div class="pw-perm-name" title="${frappe.utils.escape_html(m.full_name)}">${frappe.utils.escape_html(m.full_name)}</div>
+					<div class="pw-perm-role">${frappe.utils.escape_html(m.role || m.user)}</div>
+				</div>
+				<select class="form-control pw-perm-select ${effLevel !== 'None' ? 'has-access' : ''}" data-user="${frappe.utils.escape_html(m.user)}">
+					${isRestricted ? `<option value="None" ${effLevel === 'None' ? 'selected' : ''}>No Access</option>` : ''}
+					<option value="Read" ${effLevel === 'Read' ? 'selected' : ''}>Read</option>
+					<option value="Write" ${effLevel === 'Write' ? 'selected' : ''}>Write</option>
+					<option value="Review" ${effLevel === 'Review' ? 'selected' : ''}>Review</option>
+				</select>
+			</div>
+		`;
+			}).join('');
+
+			list.querySelectorAll('.pw-perm-select').forEach(sel => {
+				sel.addEventListener('change', function () {
+					const targetUser = this.dataset.user;
+					const level = this.value;
+					const memberObj = permMatrix.members.find(x => x.user === targetUser);
+
+					if (level === 'None') {
+						frappe.call({
+							method: 'project_wiki.api.sharing.revoke_share',
+							args: { document: docName, shared_with: targetUser },
+							callback: function () {
+								if (memberObj) memberObj.permission_level = 'None';
+								renderPermMembers();
+								frappe.show_alert({ message: 'Access removed', indicator: 'orange' });
+							}
+						});
+					} else {
+						frappe.call({
+							method: 'project_wiki.api.sharing.share_document',
+							args: { document: docName, shared_with: targetUser, permission_level: level },
+							callback: function () {
+								if (memberObj) memberObj.permission_level = level;
+								renderPermMembers();
+								frappe.show_alert({ message: `Granted ${level} access`, indicator: 'green' });
+							}
+						});
+					}
+				});
+			});
+		}
+
+		function loadPermissionsPanel() {
+			frappe.call({
+				method: 'project_wiki.api.sharing.get_member_permissions_matrix',
+				args: { document: docName },
+				callback: function (r) {
+					if (!r.message) return;
+					permMatrix = r.message;
+					document.getElementById('pw-vis-all-wrap').style.display = permMatrix.is_personal ? 'none' : 'flex';
+					const radios = document.querySelectorAll('input[name="pw-visibility"]');
+					radios.forEach(rad => {
+						rad.checked = Number(rad.value) === Number(permMatrix.restrict_access);
+					});
+					renderPermMembers();
+				}
+			});
+		}
+
+		document.querySelectorAll('input[name="pw-visibility"]').forEach(rad => {
+			rad.addEventListener('change', function () {
+				const restrictVal = Number(this.value);
+				frappe.call({
+					method: 'project_wiki.api.sharing.set_document_visibility',
+					args: { document: docName, restrict_access: restrictVal },
+					callback: function (r) {
+						if (r.message && permMatrix) {
+							loadPermissionsPanel();
+							frappe.show_alert({
+								message: restrictVal ? 'Restricted to selected members only' : 'All project members granted Read access by default',
+								indicator: 'green'
+							});
+						}
+					}
+				});
+			});
+		});
+
+		document.getElementById('pw-perm-search').addEventListener('input', renderPermMembers);
+
+		document.getElementById('btn-share').addEventListener('click', function () {
+			const panel = document.getElementById('pw-perm-panel');
+			const isHidden = panel.style.display === 'none';
+			panel.style.display = isHidden ? 'flex' : 'none';
+			if (isHidden) loadPermissionsPanel();
+		});
+
+		document.getElementById('btn-close-perm-panel').addEventListener('click', function () {
+			document.getElementById('pw-perm-panel').style.display = 'none';
+		});
+
+		// Comments Drawer & @Mention Autocomplete
+		let commentMentionedUsers = [];
+		const commentInput = document.getElementById('comment-text');
+		const commentPopup = document.getElementById('comment-mention-popup');
+		let commentMentionMatches = [];
+		let commentMentionIdx = 0;
+		let commentMentionRange = null;
+
+		function closeCommentMention() {
+			commentPopup.style.display = 'none';
+			commentMentionMatches = [];
+			commentMentionIdx = 0;
+			commentMentionRange = null;
+		}
+
+		function insertCommentMention(item) {
+			if (!commentMentionRange || !item) return;
+			const val = commentInput.value;
+			const tagText = `@${item.full_name || item.user} `;
+			commentInput.value = val.slice(0, commentMentionRange.start) + tagText + val.slice(commentMentionRange.end);
+			const pos = commentMentionRange.start + tagText.length;
+			commentInput.setSelectionRange(pos, pos);
+			commentInput.focus();
+			if (!commentMentionedUsers.includes(item.user)) {
+				commentMentionedUsers.push(item.user);
+			}
+			closeCommentMention();
+		}
+
+		function getTextareaCaretViewportCoords(textarea, pos) {
+			const rect = textarea.getBoundingClientRect();
+			const style = window.getComputedStyle(textarea);
+			const mirror = document.createElement('div');
+			const props = [
+				'boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+				'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+				'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'whiteSpace'
+			];
+			mirror.style.position = 'fixed';
+			mirror.style.visibility = 'hidden';
+			mirror.style.pointerEvents = 'none';
+			mirror.style.top = `${rect.top}px`;
+			mirror.style.left = `${rect.left}px`;
+			mirror.style.wordWrap = 'break-word';
+			mirror.style.overflow = 'hidden';
+			props.forEach(p => { mirror.style[p] = style[p]; });
+			if (style.whiteSpace === 'normal') mirror.style.whiteSpace = 'pre-wrap';
+
+			mirror.textContent = textarea.value.slice(0, pos);
+			const marker = document.createElement('span');
+			marker.textContent = textarea.value.slice(pos, pos + 1) || '@';
+			mirror.appendChild(marker);
+			document.body.appendChild(mirror);
+
+			const mRect = marker.getBoundingClientRect();
+			const scrollOffset = textarea.scrollTop || 0;
+			document.body.removeChild(mirror);
+			return {
+				left: mRect.left,
+				bottom: mRect.bottom - scrollOffset,
+			};
+		}
+
+		function renderCommentMentionPopup() {
+			if (!commentMentionMatches.length) {
+				closeCommentMention();
+				return;
+			}
+			const anchorPos = commentMentionRange ? commentMentionRange.start : (commentInput.selectionStart || 0);
+			let coords = getTextareaCaretViewportCoords(commentInput, anchorPos);
+			const drawer = document.getElementById('comments-panel');
+			if (drawer && window.innerHeight - (coords.bottom + 4) < 120) {
+				drawer.scrollTop += 140 - (window.innerHeight - coords.bottom);
+				coords = getTextareaCaretViewportCoords(commentInput, anchorPos);
+			}
+			const prevScrollTop = commentPopup.scrollTop || 0;
+			const popupW = Math.min(290, window.innerWidth - 24);
+			const left = Math.max(8, Math.min(coords.left, window.innerWidth - popupW - 10));
+			const top = Math.max(8, Math.min(coords.bottom + 4, window.innerHeight - 92));
+			const maxH = Math.max(88, Math.min(205, window.innerHeight - top - 12));
+
+			commentPopup.style.width = `${popupW}px`;
+			commentPopup.style.left = `${left}px`;
+			commentPopup.style.top = `${top}px`;
+			commentPopup.style.maxHeight = `${maxH}px`;
+			commentPopup.style.display = 'block';
+			commentPopup.innerHTML = commentMentionMatches.map((m, idx) => `
+			<button type="button" class="pw-mention-item ${idx === commentMentionIdx ? 'active' : ''}" data-idx="${idx}">
+				<span class="pw-mention-name">@${frappe.utils.escape_html(m.full_name || m.user)}</span>
+				<span class="pw-mention-meta">${frappe.utils.escape_html(m.role || m.user)}</span>
+			</button>
+		`).join('');
+			commentPopup.scrollTop = prevScrollTop;
+			const activeBtn = commentPopup.querySelector('.pw-mention-item.active');
+			if (activeBtn) activeBtn.scrollIntoView({ block: 'nearest' });
+			commentPopup.querySelectorAll('.pw-mention-item').forEach(btn => {
+				btn.addEventListener('mousedown', function (e) {
+					e.preventDefault();
+					insertCommentMention(commentMentionMatches[Number(this.dataset.idx)]);
+				});
+			});
+		}
+
+		commentInput.addEventListener('input', function () {
+			const cursor = this.selectionStart || 0;
+			const before = this.value.slice(0, cursor);
+			const match = before.match(/(?:^|\s)@([A-Za-z0-9._\s-]{0,28})$/);
+			if (!match) {
+				closeCommentMention();
+				return;
+			}
+			const atOffset = match[0].indexOf('@');
+			const start = before.length - match[0].length + atOffset;
+			commentMentionRange = { start, end: cursor };
+			commentMentionMatches = filterMentionUsers(match[1]);
+			commentMentionIdx = 0;
+			renderCommentMentionPopup();
+		});
+
+		commentInput.addEventListener('keydown', function (e) {
+			if (commentPopup.style.display === 'none' || !commentMentionMatches.length) return;
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				commentMentionIdx = (commentMentionIdx + 1) % commentMentionMatches.length;
+				renderCommentMentionPopup();
+			} else if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				commentMentionIdx = (commentMentionIdx - 1 + commentMentionMatches.length) % commentMentionMatches.length;
+				renderCommentMentionPopup();
+			} else if (e.key === 'Enter' || e.key === 'Tab') {
+				e.preventDefault();
+				insertCommentMention(commentMentionMatches[commentMentionIdx]);
+			} else if (e.key === 'Escape') {
+				e.preventDefault();
+				closeCommentMention();
+			}
+		});
+		document.addEventListener('mousedown', (e) => {
+			if (!commentPopup.contains(e.target) && e.target !== commentInput) {
+				closeCommentMention();
+			}
+		});
+
+		function loadComments() {
+			frappe.call({
+				method: 'project_wiki.api.comments.get_comments',
+				args: { document: docName },
+				callback: function (r) {
+					const rows = r.message || [];
+					if (currentDoc) {
+						currentDoc.comment_count = rows.length;
+						currentDoc.unresolved_comment_count = rows.filter(c => !c.is_resolved).length;
+						if (document.getElementById('comments-panel').style.display !== 'none') {
+							currentDoc.unseen_comment_count = 0;
+						}
+						updateActivityBadges();
+					}
+					const el = document.getElementById('comments-list');
+					if (!rows.length) { el.innerHTML = '<p class="text-muted">No comments yet.</p>'; return; }
+					el.innerHTML = rows.map(c => `
+					<div class="pw-drawer-item">
+						${c.quoted_text ? `<div style="font-size:12px;color:#475569;border-left:2px solid #94a3b8;padding-left:6px;margin-bottom:4px;">"${frappe.utils.escape_html(c.quoted_text)}"</div>` : ''}
+						<div>${frappe.utils.escape_html(c.comment_text)}</div>
+						<div class="pw-drawer-meta">
+							${frappe.utils.escape_html(c.comment_by_name)} · ${frappe.datetime.prettyDate(c.modified)}
+							${c.is_resolved ? ' · <span style="color:#16a34a;font-weight:600;">Resolved</span>' : (currentDoc.can_write ? ` · <a href="#" onclick="pwResolveComment('${c.name}');return false;">Resolve</a>` : '')}
+						</div>
+					</div>
+				`).join('');
+				}
+			});
+		}
+
+		window.pwResolveComment = function (name) {
+			frappe.call({
+				method: 'project_wiki.api.comments.resolve_comment',
+				args: { name },
+				callback: loadComments
+			});
+		};
+
+		document.getElementById('btn-comments').addEventListener('click', function () {
+			const open = document.getElementById('comments-panel').style.display === 'none';
+			closeDrawers();
+			if (open) {
+				document.getElementById('comments-panel').style.display = 'block';
+				markActivitySeen('comments');
+				loadComments();
+			}
+		});
+
+		document.getElementById('btn-add-comment').addEventListener('click', function () {
+			const txt = document.getElementById('comment-text').value;
+			if (!txt.trim()) return;
+			const quoted = editorApi ? editorApi.getSelectedText() : '';
+			const activeMentions = commentMentionedUsers.filter(uid => {
+				const m = mentionableUsers.find(x => x.user === uid);
+				const label = m ? (m.full_name || m.user) : uid;
+				return txt.includes('@' + label) || txt.includes('@' + uid);
+			});
+			frappe.call({
+				method: 'project_wiki.api.comments.add_comment',
+				args: {
+					document: docName,
+					comment_text: txt,
+					quoted_text: quoted,
+					mentioned_users: JSON.stringify(activeMentions)
+				},
+				callback: function () {
+					document.getElementById('comment-text').value = '';
+					commentMentionedUsers = [];
+					closeCommentMention();
+					loadComments();
+				}
+			});
+		});
+
+		// Suggestions Drawer & Side-by-Side Comparison
+		let loadedSuggestions = [];
+
+		function renderSideBySideDiff(curHtml, propHtml) {
+			const cleanCur = sanitizeRichHtml(curHtml || '');
+			const cleanProp = sanitizeRichHtml(propHtml || '');
+
+			const curDoc = new DOMParser().parseFromString(cleanCur, 'text/html');
+			const propDoc = new DOMParser().parseFromString(cleanProp, 'text/html');
+
+			const normText = (node) => (node.textContent || '').replace(/\s+/g, ' ').trim();
+			const curNodes = Array.from(curDoc.body.children);
+			const propNodes = Array.from(propDoc.body.children);
+
+			const propCounts = {};
+			propNodes.forEach(n => { const k = normText(n) || n.outerHTML; propCounts[k] = (propCounts[k] || 0) + 1; });
+			const curCounts = {};
+			curNodes.forEach(n => { const k = normText(n) || n.outerHTML; curCounts[k] = (curCounts[k] || 0) + 1; });
+
+			curNodes.forEach(n => {
+				const k = normText(n) || n.outerHTML;
+				if (!propCounts[k]) n.classList.add('pw-diff-rem');
+				else propCounts[k] -= 1;
+			});
+			propNodes.forEach(n => {
+				const k = normText(n) || n.outerHTML;
+				if (!curCounts[k]) n.classList.add('pw-diff-add');
+				else curCounts[k] -= 1;
+			});
+
+			return {
+				curHtml: curDoc.body.innerHTML || '<p class="text-muted">Empty document</p>',
+				propHtml: propDoc.body.innerHTML || '<p class="text-muted">Empty suggestion</p>',
+			};
+		}
+
+		window.pwOpenSuggestionCompare = function (suggestion_name) {
+			const s = loadedSuggestions.find(x => x.name === suggestion_name);
+			if (!s) return;
+
+			document.getElementById('sc-summary').textContent = s.summary || 'Suggested Modification';
+			document.getElementById('sc-meta').textContent =
+				`By ${s.suggested_by_name} · ${frappe.datetime.prettyDate(s.modified)} · Status: ${s.status}${s.review_note ? ' (' + s.review_note + ')' : ''}`;
+
+			const curTitle = document.getElementById('pw-doc-title').value || currentDoc.title || 'Untitled';
+			const curContent = editorApi ? editorApi.getHTML() : (currentDoc.content || '');
+			document.getElementById('sc-cur-title').textContent = curTitle;
+			document.getElementById('sc-prop-title').textContent = s.proposed_title || curTitle;
+
+			const diff = renderSideBySideDiff(curContent, s.proposed_content);
+			document.getElementById('sc-cur-content').innerHTML = diff.curHtml;
+			document.getElementById('sc-prop-content').innerHTML = diff.propHtml;
+
+			const appendBtn = document.getElementById('btn-sc-append');
+			const overwriteBtn = document.getElementById('btn-sc-overwrite');
+			const rejectBtn = document.getElementById('btn-sc-reject');
+			const hintEl = document.getElementById('sc-lock-hint');
+
+			if (s.status === 'Open' && currentDoc.can_write && hasWriteLock) {
+				hintEl.style.display = 'none';
+				appendBtn.style.display = '';
+				overwriteBtn.style.display = '';
+				rejectBtn.style.display = '';
+				appendBtn.onclick = () => pwReviewSuggestion(s.name, 'Accepted', 'append');
+				overwriteBtn.onclick = () => pwReviewSuggestion(s.name, 'Accepted', 'overwrite');
+				rejectBtn.onclick = () => pwReviewSuggestion(s.name, 'Rejected', 'overwrite');
+			} else {
+				appendBtn.style.display = 'none';
+				overwriteBtn.style.display = 'none';
+				rejectBtn.style.display = 'none';
+				if (s.status === 'Open' && currentDoc.can_write && !hasWriteLock) {
+					hintEl.textContent = 'Read-Only view active — acquire the edit lock ("Load Latest & Edit") to review this suggestion.';
+					hintEl.style.display = '';
+				} else {
+					hintEl.style.display = 'none';
+				}
+			}
+
+			document.getElementById('suggestion-compare-modal').style.display = 'flex';
+		};
+
+		function loadSuggestions() {
+			frappe.call({
+				method: 'project_wiki.api.comments.get_suggestions',
+				args: { document: docName },
+				callback: function (r) {
+					const rows = r.message || [];
+					loadedSuggestions = rows;
+					if (currentDoc) {
+						currentDoc.suggestion_count = rows.length;
+						currentDoc.open_suggestion_count = rows.filter(s => s.status === 'Open').length;
+						if (document.getElementById('suggestions-panel').style.display !== 'none') {
+							currentDoc.unseen_suggestion_count = 0;
+						}
+						updateActivityBadges();
+					}
+					const el = document.getElementById('suggestions-list');
+					if (!rows.length) { el.innerHTML = '<p class="text-muted">No suggested modifications yet.</p>'; return; }
+					el.innerHTML = rows.map(s => `
+					<div class="pw-drawer-item pw-sug-clickable" onclick="pwOpenSuggestionCompare('${frappe.utils.escape_html(s.name)}')">
+						<strong>${frappe.utils.escape_html(s.summary)}</strong>
+						<div class="pw-drawer-meta">By ${frappe.utils.escape_html(s.suggested_by_name)} · Status: <strong>${frappe.utils.escape_html(s.status)}</strong>${s.review_note ? ` (${frappe.utils.escape_html(s.review_note)})` : ''}</div>
+						<div style="margin-top:8px;max-height:90px;overflow:hidden;background:#fff;padding:6px;border:1px solid #e2e8f0;border-radius:4px;font-size:12px;">${sanitizeRichHtml(s.proposed_content)}</div>
+						<div style="margin-top:8px;display:flex;gap:6px;align-items:center;">
+							<button type="button" class="btn btn-xs btn-default" onclick="event.stopPropagation();pwOpenSuggestionCompare('${frappe.utils.escape_html(s.name)}')">Compare Changes</button>
+							${s.status === 'Open' && currentDoc.can_write && hasWriteLock ? `
+								<button type="button" class="btn btn-xs btn-primary" onclick="event.stopPropagation();pwReviewSuggestion('${frappe.utils.escape_html(s.name)}','Accepted','append')">Append</button>
+								<button type="button" class="btn btn-xs btn-success" onclick="event.stopPropagation();pwReviewSuggestion('${frappe.utils.escape_html(s.name)}','Accepted','overwrite')">Overwrite</button>
+								<button type="button" class="btn btn-xs btn-danger" onclick="event.stopPropagation();pwReviewSuggestion('${frappe.utils.escape_html(s.name)}','Rejected','overwrite')">Reject</button>
+							` : ''}
+						</div>
+					</div>
+				`).join('');
+				}
+			});
+		}
+
+		window.pwReviewSuggestion = function (suggestion_name, decision, apply_mode = 'overwrite') {
+			frappe.call({
+				method: 'project_wiki.api.comments.review_suggestion',
+				args: { suggestion_name, decision, apply_mode, lock_token: lockToken },
+				callback: function (r) {
+					if (r.message) {
+						document.getElementById('suggestion-compare-modal').style.display = 'none';
+						const msg = decision === 'Accepted'
+							? (apply_mode === 'append' ? 'Suggestion appended to document' : 'Document overwritten with suggestion')
+							: 'Suggestion Rejected';
+						frappe.show_alert({ message: msg, indicator: decision === 'Accepted' ? 'green' : 'orange' });
+						if (decision === 'Accepted' && editorApi) {
+							if (autoSaveTimer) { clearTimeout(autoSaveTimer); autoSaveTimer = null; }
+							document.getElementById('pw-doc-title').value = r.message.title;
+							currentDoc.content = r.message.content;
+							currentDoc.title = r.message.title;
+							editorApi.setContent(r.message.content);
+							if (r.message.document_version) currentDoc.version = r.message.document_version;
+							if (r.message.modified) currentDoc.modified = r.message.modified;
+							document.getElementById('pw-doc-status').textContent = `Version ${currentDoc.version} · Suggestion ${apply_mode === 'append' ? 'appended' : 'applied'}`;
+						}
+						loadSuggestions();
+					}
+				}
+			});
+		};
+
+		document.getElementById('btn-suggestions').addEventListener('click', function () {
+			const open = document.getElementById('suggestions-panel').style.display === 'none';
+			closeDrawers();
+			if (open) {
+				document.getElementById('suggestions-panel').style.display = 'block';
+				markActivitySeen('suggestions');
+				loadSuggestions();
+			}
+		});
+
+		// Versions Drawer
+		let loadedVersions = [];
+
+		function loadVersions() {
+			frappe.call({
+				method: 'project_wiki.api.documents.get_document_versions',
+				args: { name: docName },
+				callback: function (r) {
+					const rows = r.message || [];
+					loadedVersions = rows;
+					const el = document.getElementById('versions-list');
+					if (!rows.length) { el.innerHTML = '<p class="text-muted">No versions recorded yet.</p>'; return; }
+					el.innerHTML = rows.map(v => `
+					<div class="pw-drawer-item">
+						<strong>v${v.version_number}</strong> — ${frappe.utils.escape_html(v.change_summary || 'Update')}
+						<div class="pw-drawer-meta">${frappe.utils.escape_html(v.edited_by_name)} · ${frappe.datetime.prettyDate(v.modified)}</div>
+						<div style="margin-top:8px;display:flex;gap:6px;">
+							<button type="button" class="btn btn-xs btn-default" onclick="pwViewVersion('${v.name}')">View</button>
+							${currentDoc.can_write && hasWriteLock ? `<button type="button" class="btn btn-xs btn-primary" onclick="pwRestoreVersion('${v.name}')">Restore</button>` : ''}
+						</div>
+					</div>
+				`).join('');
+				}
+			});
+		}
+
+		document.getElementById('btn-versions').addEventListener('click', function () {
+			const open = document.getElementById('versions-panel').style.display === 'none';
+			closeDrawers();
+			if (!open) return;
+			document.getElementById('versions-panel').style.display = 'block';
+			loadVersions();
+		});
+
+		window.pwViewVersion = function (version_name) {
+			const v = loadedVersions.find(x => x.name === version_name);
+			if (!v) return;
+			const curTitle = document.getElementById('pw-doc-title').value || currentDoc.title || 'Untitled';
+			const curHtml = editorApi ? editorApi.getHTML() : (currentDoc.content || '');
+			document.getElementById('vp-title').textContent = `Compare v${v.version_number} vs Current (v${currentDoc.version})`;
+			document.getElementById('vp-meta').textContent =
+				`v${v.version_number} saved by ${v.edited_by_name} · ${frappe.datetime.prettyDate(v.modified)} · ${v.change_summary || 'Update'}`;
+			document.getElementById('vp-snap-label').textContent = `Version v${v.version_number} (That Time)`;
+			document.getElementById('vp-snap-title').textContent = v.title || curTitle;
+			document.getElementById('vp-cur-label').textContent = `Current Document (v${currentDoc.version})`;
+			document.getElementById('vp-cur-title').textContent = curTitle;
+			document.getElementById('vp-content').innerHTML = '<p class="text-muted">Loading snapshot...</p>';
+			document.getElementById('vp-cur-content').innerHTML = sanitizeRichHtml(curHtml) || '<p class="text-muted">Empty document</p>';
+			const restoreBtn = document.getElementById('btn-vp-restore');
+			if (currentDoc.can_write && hasWriteLock) {
+				restoreBtn.style.display = '';
+				restoreBtn.onclick = function () {
+					document.getElementById('version-preview-modal').style.display = 'none';
+					pwRestoreVersion(v.name);
+				};
+			} else {
+				restoreBtn.style.display = 'none';
+			}
+			document.getElementById('version-preview-modal').style.display = 'flex';
+
+			frappe.call({
+				method: 'project_wiki.api.documents.get_document_version_content',
+				args: { name: docName, version_name: version_name },
+				callback: function (r) {
+					const snap = r.message;
+					if (!snap) return;
+					document.getElementById('vp-snap-title').textContent = snap.title || curTitle;
+					const diff = renderSideBySideDiff(snap.content, curHtml);
+					document.getElementById('vp-content').innerHTML = diff.curHtml;
+					document.getElementById('vp-cur-content').innerHTML = diff.propHtml;
+				}
+			});
+		};
+
+		window.pwRestoreVersion = function (version_name) {
+			window.ProjectWikiUI.confirm({
+				title: 'Restore Version',
+				message: 'Replace the current document content with this version snapshot? A new version entry will be saved.',
+				confirmLabel: 'Restore Version',
+				onConfirm: () => {
+					frappe.call({
+						method: 'project_wiki.api.documents.restore_document_version',
+						args: { name: docName, version_name, lock_token: lockToken },
+						callback: function (r) {
+							if (r.message && editorApi) {
+								if (autoSaveTimer) { clearTimeout(autoSaveTimer); autoSaveTimer = null; }
+								document.getElementById('pw-doc-title').value = r.message.title;
+								currentDoc.title = r.message.title;
+								currentDoc.content = r.message.content;
+								editorApi.setContent(r.message.content);
+								currentDoc.version = r.message.version;
+								if (r.message.modified) currentDoc.modified = r.message.modified;
+								document.getElementById('pw-doc-status').textContent = `Version ${r.message.version} · Restored`;
+								window.ProjectWikiUI.showAlert(`Restored as v${r.message.version}`, 'green');
+								loadVersions();
+							}
+						},
+						error: (err) => window.ProjectWikiUI.showAlert(window.ProjectWikiUI.extractErrorMessage(err, 'Could not restore version.'), 'red')
+					});
+				}
+			});
+		};
+	});
+</script>
+{% endblock %}

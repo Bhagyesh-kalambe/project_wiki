@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "creation": "2026-01-01 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "sso_provider",
+  "issuer",
+  "audience",
+  "column_break_1",
+  "algorithm",
+  "public_key",
+  "section_break_2",
+  "token_expiry",
+  "auto_create_users"
+ ],
+ "fields": [
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enable SSO"
+  },
+  {
+   "fieldname": "sso_provider",
+   "fieldtype": "Data",
+   "label": "SSO Provider"
+  },
+  {
+   "fieldname": "issuer",
+   "fieldtype": "Data",
+   "label": "Issuer"
+  },
+  {
+   "fieldname": "audience",
+   "fieldtype": "Data",
+   "label": "Audience"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "RS256",
+   "fieldname": "algorithm",
+   "fieldtype": "Select",
+   "label": "Algorithm",
+   "options": "RS256\nHS256"
+  },
+  {
+   "fieldname": "public_key",
+   "fieldtype": "Code",
+   "label": "Public Key / Certificate",
+   "options": "PEM"
+  },
+  {
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break",
+   "label": "Token Options"
+  },
+  {
+   "default": "300",
+   "fieldname": "token_expiry",
+   "fieldtype": "Int",
+   "label": "Max Clock Skew / Expiry (Seconds)"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_create_users",
+   "fieldtype": "Check",
+   "label": "Auto Create Users"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-01-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Project Wiki",
+ "name": "Wiki SSO Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,703 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Project Workspace - Project Wiki{% endblock %}
+
+{% block page_content %}
+<div class="pw-container">
+	<div class="pw-breadcrumb"><a href="/project-wiki">← All Projects</a></div>
+
+	<div class="pw-proj-header">
+		<div>
+			<h1 id="pw-proj-title">Loading project...</h1>
+			<div id="pw-proj-leaders" class="pw-proj-leaders" style="display:none;"></div>
+		</div>
+		<div class="pw-proj-actions">
+			<button type="button" class="btn btn-default btn-sm" id="btn-new-space" style="display:none;">+ New
+				Space</button>
+			<button type="button" class="btn btn-primary btn-sm" id="btn-new-doc" style="display:none;">+ New
+				Document</button>
+			<button type="button" class="btn btn-default btn-sm" id="btn-toggle-members">Team Members</button>
+		</div>
+	</div>
+
+	<div class="pw-workspace-grid">
+		<!-- Spaces Sidebar -->
+		<aside class="pw-spaces-sidebar">
+			<div class="pw-sidebar-title">Documentation Spaces</div>
+			<div id="pw-spaces-list"></div>
+		</aside>
+
+		<!-- Main Content -->
+		<main class="pw-space-main">
+			<div id="pw-members-panel" class="pw-card-panel" style="display:none; margin-bottom:20px;">
+				<div class="pw-card-head">
+					<h3>Project Team Members</h3>
+					<span id="pw-members-count" class="text-muted"></span>
+				</div>
+				<div id="pw-members-list"></div>
+			</div>
+
+			<div class="pw-card-panel">
+				<div class="pw-card-head">
+					<h3 id="pw-active-space-title">Documents</h3>
+					<input type="text" id="pw-doc-filter" class="form-control input-sm"
+						placeholder="Filter documents..." style="max-width:240px;" />
+				</div>
+				<div id="pw-docs-list">
+					<p class="text-muted">Loading documents...</p>
+				</div>
+			</div>
+		</main>
+	</div>
+</div>
+
+<style>
+	.pw-container {
+		width: 100%;
+		max-width: 100%;
+		margin: 0 auto;
+		padding: 24px clamp(16px, 3vw, 40px);
+		box-sizing: border-box;
+	}
+
+	.pw-breadcrumb {
+		margin-bottom: 12px;
+	}
+
+	.pw-breadcrumb a {
+		color: #2563eb;
+		text-decoration: none;
+		font-weight: 500;
+	}
+
+	.pw-proj-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 14px;
+		flex-wrap: wrap;
+		margin-bottom: 22px;
+	}
+
+	.pw-proj-header h1 {
+		margin: 0 0 4px;
+		font-size: 1.7rem;
+		font-weight: 700;
+	}
+
+	.pw-proj-leaders {
+		display: flex;
+		gap: 18px;
+		flex-wrap: wrap;
+		font-size: 0.9rem;
+		color: #334155;
+		margin-top: 6px;
+	}
+
+	.pw-proj-leaders strong {
+		color: #0f172a;
+	}
+
+	.pw-proj-actions {
+		display: flex;
+		gap: 8px;
+		flex-wrap: wrap;
+	}
+
+	.pw-workspace-grid {
+		display: grid;
+		grid-template-columns: 260px 1fr;
+		gap: 20px;
+	}
+
+	@media (max-width: 820px) {
+		.pw-workspace-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	.pw-spaces-sidebar {
+		border: 1px solid #e2e8f0;
+		border-radius: 10px;
+		background: #ffffff;
+		padding: 14px;
+		align-self: start;
+	}
+
+	.pw-sidebar-title {
+		font-size: 12px;
+		font-weight: 700;
+		text-transform: uppercase;
+		color: #64748b;
+		margin-bottom: 10px;
+	}
+
+	.pw-space-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		text-align: left;
+		border: none;
+		background: transparent;
+		padding: 8px 10px;
+		border-radius: 7px;
+		cursor: pointer;
+		font-size: 14px;
+		color: #334155;
+		margin-bottom: 4px;
+	}
+
+	.pw-space-item:hover {
+		background: #f1f5f9;
+	}
+
+	.pw-space-item.active {
+		background: #eff6ff;
+		color: #1d4ed8;
+		font-weight: 600;
+	}
+
+	.pw-card-panel {
+		border: 1px solid #e2e8f0;
+		border-radius: 10px;
+		background: #ffffff;
+		padding: 18px;
+	}
+
+	.pw-card-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin-bottom: 14px;
+	}
+
+	.pw-card-head h3 {
+		margin: 0;
+		font-size: 1.1rem;
+		font-weight: 600;
+	}
+
+	.pw-doc-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		margin-bottom: 8px;
+		transition: background 0.15s;
+	}
+
+	.pw-doc-row:hover {
+		background: #f8fafc;
+	}
+
+	.pw-doc-link {
+		flex: 1;
+		min-width: 0;
+		text-decoration: none;
+		color: inherit;
+		display: block;
+	}
+
+	.pw-doc-link:hover {
+		text-decoration: none;
+		color: inherit;
+	}
+
+	.pw-doc-right {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.pw-dots-wrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.pw-dots-btn {
+		border: 1px solid #e2e8f0;
+		background: #fff;
+		border-radius: 6px;
+		width: 30px;
+		height: 28px;
+		cursor: pointer;
+		font-weight: 700;
+		color: #475569;
+		line-height: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.pw-dots-btn:hover {
+		background: #f1f5f9;
+		color: #0f172a;
+	}
+
+	.pw-dots-menu {
+		position: absolute;
+		right: 0;
+		top: 32px;
+		min-width: 155px;
+		background: #fff;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+		z-index: 100;
+		display: none;
+		padding: 4px;
+	}
+
+	.pw-dots-menu.open {
+		display: block;
+	}
+
+	.pw-dots-item {
+		display: block;
+		width: 100%;
+		text-align: left;
+		border: none;
+		background: transparent;
+		padding: 7px 10px;
+		border-radius: 6px;
+		font-size: 13px;
+		color: #1e293b;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.pw-dots-item:hover {
+		background: #f1f5f9;
+	}
+
+	.pw-dots-item.danger {
+		color: #dc2626;
+	}
+
+	.pw-doc-title {
+		font-weight: 600;
+		color: #0f172a;
+	}
+
+	.pw-doc-sub {
+		font-size: 0.82rem;
+		color: #64748b;
+		margin-top: 2px;
+	}
+
+	.pw-member-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 10px;
+		padding: 9px 0;
+		border-bottom: 1px solid #f1f5f9;
+	}
+
+	.pw-member-row:last-child {
+		border-bottom: none;
+	}
+
+	.pw-member-left {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.pw-avatar {
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		background: #2563eb;
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 700;
+		font-size: 12px;
+	}
+
+	.pw-pill {
+		display: inline-block;
+		padding: 2px 9px;
+		border-radius: 999px;
+		font-size: 11.5px;
+		font-weight: 600;
+		background: #f1f5f9;
+		color: #334155;
+	}
+
+	.pw-dot {
+		display: inline-block;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.pw-dot-comment {
+		background: #ef4444;
+		box-shadow: 0 0 0 2px #fee2e2;
+	}
+
+	.pw-dot-suggestion {
+		background: #eab308;
+		box-shadow: 0 0 0 2px #fef9c3;
+	}
+</style>
+{% endblock %}
+
+{% block script %}
+<script src="/assets/project_wiki/js/permissions_modal.js?v=4"></script>
+<script>
+	frappe.ready(function () {
+		const params = new URLSearchParams(window.location.search);
+		const projectName = params.get('name');
+		if (!projectName) {
+			window.location.href = '/project-wiki';
+			return;
+		}
+
+		let projectInfo = null;
+		let activeSpace = null;
+		let allDocs = [];
+		let membersLoaded = false;
+
+		function renderSpaces(spaces) {
+			const el = document.getElementById('pw-spaces-list');
+			el.innerHTML = '';
+			const allBtn = document.createElement('button');
+			allBtn.type = 'button';
+			allBtn.className = 'pw-space-item' + (!activeSpace ? ' active' : '');
+			allBtn.textContent = 'All Project Docs';
+			allBtn.onclick = () => { activeSpace = null; renderSpaces(spaces); loadDocuments(); };
+			el.appendChild(allBtn);
+
+			(spaces || []).forEach(s => {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'pw-space-item' + (activeSpace === s.name ? ' active' : '');
+				btn.textContent = s.title;
+				btn.onclick = () => {
+					activeSpace = s.name;
+					document.getElementById('pw-active-space-title').textContent = s.title;
+					renderSpaces(spaces);
+					loadDocuments();
+				};
+				el.appendChild(btn);
+			});
+			if (!activeSpace) {
+				document.getElementById('pw-active-space-title').textContent = 'All Project Documents';
+			}
+		}
+
+		function renderDocuments() {
+			const q = (document.getElementById('pw-doc-filter').value || '').toLowerCase();
+			const list = document.getElementById('pw-docs-list');
+			const filtered = allDocs.filter(d => !q || (d.title || '').toLowerCase().includes(q));
+			if (!filtered.length) {
+				list.innerHTML = '<p class="text-muted">No documents in this space yet.</p>';
+				return;
+			}
+			list.innerHTML = '';
+			filtered.forEach(d => {
+				const row = document.createElement('div');
+				row.className = 'pw-doc-row';
+				const docUrl = '/project-wiki/document?name=' + encodeURIComponent(d.name);
+				const visLabel = d.restrict_access ? 'Restricted' : (d.effective_permission || 'Read');
+				const cBadge = d.has_unseen_comment ? '<span class="pw-dot pw-dot-comment" title="New unseen comment"></span>' : '';
+				const sBadge = d.has_unseen_suggestion ? '<span class="pw-dot pw-dot-suggestion" title="New unseen suggestion"></span>' : '';
+				row.innerHTML = `
+				<a class="pw-doc-link" href="${docUrl}">
+					<div class="pw-doc-title">${frappe.utils.escape_html(d.title)}</div>
+					<div class="pw-doc-sub">v${d.version} · Owner: ${frappe.utils.escape_html(d.owner_name || d.owner_user)} · Updated ${frappe.datetime.prettyDate(d.modified)}</div>
+				</a>
+				<div class="pw-doc-right">
+					${cBadge}
+					${sBadge}
+					<a class="btn btn-default btn-xs pw-view-btn" href="${docUrl}&mode=view" title="View document read-only">View</a>
+					<span class="pw-pill">${frappe.utils.escape_html(visLabel)}</span>
+					<div class="pw-dots-wrap">
+						<button type="button" class="pw-dots-btn" title="Document options" aria-label="Document options">&#8942;</button>
+						<div class="pw-dots-menu">
+							<button type="button" class="pw-dots-item" data-act="open">Open</button>
+							<button type="button" class="pw-dots-item" data-act="download">Download (.docx)</button>
+							${d.can_share ? '<button type="button" class="pw-dots-item" data-act="permissions">Permissions</button>' : ''}
+							${d.can_delete ? '<button type="button" class="pw-dots-item danger" data-act="delete">Delete</button>' : ''}
+						</div>
+					</div>
+				</div>
+			`;
+
+				const dotsBtn = row.querySelector('.pw-dots-btn');
+				const menu = row.querySelector('.pw-dots-menu');
+				dotsBtn.addEventListener('click', function (e) {
+					e.stopPropagation();
+					document.querySelectorAll('.pw-dots-menu.open').forEach(m => { if (m !== menu) m.classList.remove('open'); });
+					menu.classList.toggle('open');
+				});
+				menu.querySelector('[data-act="open"]').addEventListener('click', () => {
+					window.location.href = docUrl;
+				});
+				menu.querySelector('[data-act="download"]').addEventListener('click', () => {
+					menu.classList.remove('open');
+					window.location.href = '/api/method/project_wiki.api.documents.download_docx?name=' + encodeURIComponent(d.name);
+				});
+				const permBtn = menu.querySelector('[data-act="permissions"]');
+				if (permBtn) {
+					permBtn.addEventListener('click', () => {
+						menu.classList.remove('open');
+						window.ProjectWikiPermissionsModal.open(d.name, d.title, loadDocuments);
+					});
+				}
+				const delBtn = menu.querySelector('[data-act="delete"]');
+				if (delBtn) {
+					delBtn.addEventListener('click', () => {
+						menu.classList.remove('open');
+						window.ProjectWikiUI.confirm({
+							title: 'Delete Document',
+							message: `Are you sure you want to permanently delete "${d.title || 'this document'}"? This action cannot be undone.`,
+							confirmLabel: 'Delete Permanently',
+							danger: true,
+							onConfirm: () => {
+								frappe.call({
+									method: 'project_wiki.api.documents.delete_document',
+									args: { name: d.name },
+									callback: loadDocuments,
+									error: (err) => window.ProjectWikiUI.showAlert(window.ProjectWikiUI.extractErrorMessage(err, 'Could not delete document.'), 'red')
+								});
+							}
+						});
+					});
+				}
+				list.appendChild(row);
+			});
+		}
+
+		let lastDocsFetchAt = 0;
+		function loadDocuments() {
+			lastDocsFetchAt = Date.now();
+			frappe.call({
+				method: 'project_wiki.api.documents.get_project_documents',
+				args: { project: projectName, space: activeSpace },
+				callback: function (r) {
+					allDocs = r.message || [];
+					renderDocuments();
+				},
+				error: function (err) {
+					const msg = window.ProjectWikiUI.extractErrorMessage(err, 'Unable to load documents.');
+					document.getElementById('pw-docs-list').innerHTML = `<p class="text-muted">${frappe.utils.escape_html(msg)}</p>`;
+				}
+			});
+		}
+
+		window.addEventListener('pageshow', function (e) {
+			if (e.persisted && projectInfo) loadDocuments();
+		});
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'visible' && projectInfo && Date.now() - lastDocsFetchAt > 2000) {
+				loadDocuments();
+			}
+		});
+
+		frappe.call({
+			method: 'project_wiki.api.projects.get_project_details',
+			args: { project: projectName },
+			callback: function (r) {
+				if (!r.message) return;
+				projectInfo = r.message;
+				document.getElementById('pw-proj-title').textContent = projectInfo.project_name;
+				const leadersEl = document.getElementById('pw-proj-leaders');
+				leadersEl.style.display = 'flex';
+				leadersEl.innerHTML = `
+				<span><strong>Project Manager:</strong> ${frappe.utils.escape_html(projectInfo.pm_name || 'Not assigned')}</span>
+				<span><strong>OIC:</strong> ${frappe.utils.escape_html(projectInfo.oic_name || 'Not assigned')}</span>
+			`;
+
+				if (projectInfo.can_write) {
+					document.getElementById('btn-new-doc').style.display = '';
+					document.getElementById('btn-new-space').style.display = '';
+				}
+				activeSpace = null;
+				renderSpaces(projectInfo.spaces);
+				loadDocuments();
+			},
+			error: function (err) {
+				const msg = window.ProjectWikiUI.extractErrorMessage(err, 'You do not have permission to view this project, or it does not exist.');
+				window.ProjectWikiUI.renderErrorCard('.pw-container', {
+					title: 'Project Workspace Unavailable',
+					message: msg,
+					backUrl: '/project-wiki',
+					backLabel: '← Back to All Projects',
+				});
+			}
+		});
+
+		document.getElementById('pw-doc-filter').addEventListener('input', renderDocuments);
+
+		document.getElementById('btn-new-space').addEventListener('click', function () {
+			window.ProjectWikiUI.openModal({
+				title: 'Create Documentation Space',
+				subtitle: `Add a new section inside ${projectInfo?.project_name || 'this project'}.`,
+				submitLabel: 'Create Space',
+				fields: [
+					{
+						name: 'title',
+						label: 'Space Title',
+						type: 'text',
+						required: true,
+						placeholder: 'e.g. API Reference, Onboarding, Runbooks...',
+					},
+					{
+						name: 'description',
+						label: 'Description (Optional)',
+						type: 'textarea',
+						rows: 2,
+						placeholder: 'Brief description of what belongs in this space...',
+					}
+				],
+				onSubmit: (vals, ctx) => {
+					ctx.setBusy(true, 'Creating...');
+					frappe.call({
+						method: 'project_wiki.api.projects.create_space',
+						args: {
+							project: projectName,
+							title: vals.title.trim(),
+							description: (vals.description || '').trim(),
+						},
+						callback: function (r) {
+							if (r.message) {
+								ctx.close();
+								projectInfo.spaces.push(r.message);
+								activeSpace = r.message.name;
+								document.getElementById('pw-active-space-title').textContent = r.message.title;
+								renderSpaces(projectInfo.spaces);
+								loadDocuments();
+								window.ProjectWikiUI.showAlert(`Created space "${r.message.title}"`, 'green');
+							}
+						},
+						error: function (err) {
+							ctx.setBusy(false);
+							ctx.showError(window.ProjectWikiUI.extractErrorMessage(err, 'Could not create documentation space.'));
+						}
+					});
+				}
+			});
+		});
+
+		document.getElementById('btn-new-doc').addEventListener('click', function () {
+			const spaces = (projectInfo && projectInfo.spaces) || [];
+			const defaultSpaceObj = spaces.find((s) => s.name === activeSpace) || spaces.find((s) => s.is_default) || spaces[0];
+			const spaceOptions = spaces.map((s) => ({ value: s.name, label: s.title }));
+
+			const fields = [
+				{
+					name: 'title',
+					label: 'Document Title',
+					type: 'text',
+					required: true,
+					placeholder: 'e.g. System Architecture Overview...',
+				},
+			];
+			if (spaceOptions.length) {
+				fields.push({
+					name: 'space',
+					label: 'Documentation Space',
+					type: 'select',
+					value: defaultSpaceObj ? defaultSpaceObj.name : spaceOptions[0].value,
+					options: spaceOptions,
+				});
+			}
+			fields.push({
+				name: 'restrict_access',
+				label: 'Who can view this document?',
+				type: 'radio',
+				value: '1',
+				options: [
+					{
+						value: '1',
+						label: 'Only selected members',
+						description: 'Private to you until you grant Read, Write, or Review access.',
+					},
+					{
+						value: '0',
+						label: 'All project members',
+						description: 'All active project members get Read access by default.',
+					},
+				],
+			});
+
+			window.ProjectWikiUI.openModal({
+				title: 'Create New Document',
+				subtitle: `Inside ${projectInfo?.project_name || 'Project Workspace'}`,
+				submitLabel: 'Create & Open',
+				fields,
+				onSubmit: (vals, ctx) => {
+					ctx.setBusy(true, 'Creating...');
+					frappe.call({
+						method: 'project_wiki.api.documents.save_document',
+						args: {
+							title: vals.title.trim(),
+							project: projectName,
+							space: vals.space || activeSpace || null,
+							restrict_access: Number(vals.restrict_access || 1),
+							content: '<p></p>',
+						},
+						callback: function (r) {
+							if (r.message) {
+								ctx.close();
+								window.location.href = '/project-wiki/document?name=' + encodeURIComponent(r.message.name);
+							}
+						},
+						error: function (err) {
+							ctx.setBusy(false);
+							ctx.showError(window.ProjectWikiUI.extractErrorMessage(err, 'Could not create document.'));
+						}
+					});
+				}
+			});
+		});
+
+		document.getElementById('btn-toggle-members').addEventListener('click', function () {
+			const panel = document.getElementById('pw-members-panel');
+			const show = panel.style.display === 'none';
+			panel.style.display = show ? 'block' : 'none';
+			if (show && !membersLoaded) {
+				frappe.call({
+					method: 'project_wiki.api.projects.get_project_members',
+					args: { project: projectName },
+					callback: function (r) {
+						membersLoaded = true;
+						const members = r.message || [];
+						document.getElementById('pw-members-count').textContent = `${members.length} active`;
+						const list = document.getElementById('pw-members-list');
+						list.innerHTML = members.map(m => {
+							const initials = (m.full_name || m.user).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+							return `
+							<div class="pw-member-row">
+								<div class="pw-member-left">
+									<div class="pw-avatar">${frappe.utils.escape_html(initials)}</div>
+									<div>
+										<strong>${frappe.utils.escape_html(m.full_name)}</strong>
+										<div class="text-muted" style="font-size:12px;">${frappe.utils.escape_html(m.email)}${m.actual_designation ? ' · ' + frappe.utils.escape_html(m.actual_designation) : ''}</div>
+									</div>
+								</div>
+								<span class="pw-pill">${frappe.utils.escape_html(m.project_role || 'Member')}</span>
+							</div>
+						`;
+						}).join('') || '<p class="text-muted">No active members.</p>';
+					}
+				});
+			}
+		});
+	});
+</script>
+{% endblock %}

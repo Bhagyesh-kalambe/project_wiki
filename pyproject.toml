@@ -9,6 +9,12 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=15.0.0" # Installed and managed by bench.
+    "beautifulsoup4>=4.12.0",
+    "cryptography>=41.0.0",
+    "lxml>=4.9.0",
+    "Pillow>=10.0.0",
+    "PyJWT>=2.8.0",
+    "requests>=2.31.0",
 ]
 
 [build-system]

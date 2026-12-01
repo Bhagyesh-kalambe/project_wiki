@@ -4,4 +4,6 @@
 *.swp
 tags
 node_modules
+project_wiki/public/dist
 __pycache__
+login.py

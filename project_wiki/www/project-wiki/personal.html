@@ -1,0 +1,404 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Personal Workspace - Project Wiki{% endblock %}
+
+{% block page_content %}
+<div class="pw-container">
+	<div class="pw-breadcrumb"><a href="/project-wiki">← All Projects</a></div>
+
+	<div class="pw-header">
+		<div>
+			<h1>Personal Workspace</h1>
+			<p class="text-muted">Private documents visible only to you unless explicitly shared</p>
+		</div>
+		<button type="button" class="btn btn-primary btn-sm" id="btn-new-personal">+ New Personal Document</button>
+	</div>
+
+	<div id="pw-personal-docs" class="pw-list-box">
+		<p class="text-muted">Loading personal documents...</p>
+	</div>
+
+	<h2 style="margin-top:32px;font-size:1.3rem;">Shared with Me</h2>
+	<div id="pw-shared-docs" class="pw-list-box">
+		<p class="text-muted">Loading shared documents...</p>
+	</div>
+</div>
+
+<style>
+	.pw-container {
+		width: 100%;
+		max-width: 100%;
+		margin: 0 auto;
+		padding: 24px clamp(16px, 3vw, 40px);
+		box-sizing: border-box;
+	}
+
+	.pw-breadcrumb {
+		margin-bottom: 12px;
+	}
+
+	.pw-breadcrumb a {
+		color: #2563eb;
+		text-decoration: none;
+		font-weight: 500;
+	}
+
+	.pw-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 12px;
+		margin-bottom: 20px;
+		flex-wrap: wrap;
+	}
+
+	.pw-header h1 {
+		margin: 0;
+		font-size: 1.7rem;
+		font-weight: 700;
+	}
+
+	.pw-doc-item {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		padding: 13px 16px;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		background: #fff;
+		margin-bottom: 8px;
+		transition: background 0.15s;
+	}
+
+	.pw-doc-item:hover {
+		background: #f8fafc;
+	}
+
+	.pw-doc-link {
+		flex: 1;
+		min-width: 0;
+		text-decoration: none;
+		color: inherit;
+		display: block;
+	}
+
+	.pw-doc-link:hover {
+		text-decoration: none;
+		color: inherit;
+	}
+
+	.pw-doc-right {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-shrink: 0;
+	}
+
+	.pw-dots-wrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.pw-dots-btn {
+		border: 1px solid #e2e8f0;
+		background: #fff;
+		border-radius: 6px;
+		width: 30px;
+		height: 28px;
+		cursor: pointer;
+		font-weight: 700;
+		color: #475569;
+		line-height: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.pw-dots-btn:hover {
+		background: #f1f5f9;
+		color: #0f172a;
+	}
+
+	.pw-dots-menu {
+		position: absolute;
+		right: 0;
+		top: 32px;
+		min-width: 155px;
+		background: #fff;
+		border: 1px solid #e2e8f0;
+		border-radius: 8px;
+		box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+		z-index: 100;
+		display: none;
+		padding: 4px;
+	}
+
+	.pw-dots-menu.open {
+		display: block;
+	}
+
+	.pw-dots-item {
+		display: block;
+		width: 100%;
+		text-align: left;
+		border: none;
+		background: transparent;
+		padding: 7px 10px;
+		border-radius: 6px;
+		font-size: 13px;
+		color: #1e293b;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+
+	.pw-dots-item:hover {
+		background: #f1f5f9;
+	}
+
+	.pw-dots-item.danger {
+		color: #dc2626;
+	}
+
+	.pw-doc-title {
+		font-weight: 600;
+		color: #0f172a;
+	}
+
+	.pw-doc-meta {
+		font-size: 12.5px;
+		color: #64748b;
+		margin-top: 2px;
+	}
+
+	.pw-pill {
+		padding: 2px 10px;
+		border-radius: 999px;
+		font-size: 12px;
+		font-weight: 600;
+		background: #eff6ff;
+		color: #1d4ed8;
+	}
+
+	.pw-dot {
+		display: inline-block;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.pw-dot-comment {
+		background: #ef4444;
+		box-shadow: 0 0 0 2px #fee2e2;
+	}
+
+	.pw-dot-suggestion {
+		background: #eab308;
+		box-shadow: 0 0 0 2px #fef9c3;
+	}
+</style>
+{% endblock %}
+
+{% block script %}
+<script src="/assets/project_wiki/js/permissions_modal.js?v=4"></script>
+<script>
+	frappe.ready(function () {
+		function loadPersonalDocs() {
+			frappe.call({
+				method: 'project_wiki.api.documents.get_personal_documents',
+				callback: function (r) {
+					const el = document.getElementById('pw-personal-docs');
+					const docs = r.message || [];
+					if (!docs.length) {
+						el.innerHTML = '<p class="text-muted">No personal documents yet. Create one to get started.</p>';
+						return;
+					}
+					el.innerHTML = '';
+					docs.forEach(d => {
+						const row = document.createElement('div');
+						row.className = 'pw-doc-item';
+						const docUrl = '/project-wiki/document?name=' + encodeURIComponent(d.name);
+						const cBadge = d.has_unseen_comment ? '<span class="pw-dot pw-dot-comment" title="New unseen comment"></span>' : '';
+						const sBadge = d.has_unseen_suggestion ? '<span class="pw-dot pw-dot-suggestion" title="New unseen suggestion"></span>' : '';
+						row.innerHTML = `
+						<a class="pw-doc-link" href="${docUrl}">
+							<div class="pw-doc-title">${frappe.utils.escape_html(d.title)}</div>
+							<div class="pw-doc-meta">Private · v${d.version} · Updated ${frappe.datetime.prettyDate(d.modified)}</div>
+						</a>
+						<div class="pw-doc-right">
+							${cBadge}
+							${sBadge}
+							<a class="btn btn-default btn-xs pw-view-btn" href="${docUrl}&mode=view" title="View document read-only">View</a>
+							<span class="pw-pill">Private</span>
+							<div class="pw-dots-wrap">
+								<button type="button" class="pw-dots-btn" title="Document options" aria-label="Document options">&#8942;</button>
+								<div class="pw-dots-menu">
+									<button type="button" class="pw-dots-item" data-act="open">Open</button>
+									<button type="button" class="pw-dots-item" data-act="download">Download (.docx)</button>
+									<button type="button" class="pw-dots-item" data-act="permissions">Permissions</button>
+									<button type="button" class="pw-dots-item danger" data-act="delete">Delete</button>
+								</div>
+							</div>
+						</div>
+					`;
+						const dotsBtn = row.querySelector('.pw-dots-btn');
+						const menu = row.querySelector('.pw-dots-menu');
+						dotsBtn.addEventListener('click', function (e) {
+							e.stopPropagation();
+							document.querySelectorAll('.pw-dots-menu.open').forEach(m => { if (m !== menu) m.classList.remove('open'); });
+							menu.classList.toggle('open');
+						});
+						menu.querySelector('[data-act="open"]').addEventListener('click', () => {
+							window.location.href = docUrl;
+						});
+						menu.querySelector('[data-act="download"]').addEventListener('click', () => {
+							menu.classList.remove('open');
+							window.location.href = '/api/method/project_wiki.api.documents.download_docx?name=' + encodeURIComponent(d.name);
+						});
+						menu.querySelector('[data-act="permissions"]').addEventListener('click', () => {
+							menu.classList.remove('open');
+							window.ProjectWikiPermissionsModal.open(d.name, d.title, loadPersonalDocs);
+						});
+						menu.querySelector('[data-act="delete"]').addEventListener('click', () => {
+							menu.classList.remove('open');
+							window.ProjectWikiUI.confirm({
+								title: 'Delete Document',
+								message: `Are you sure you want to permanently delete "${d.title || 'this document'}"? This action cannot be undone.`,
+								confirmLabel: 'Delete Permanently',
+								danger: true,
+								onConfirm: () => {
+									frappe.call({
+										method: 'project_wiki.api.documents.delete_document',
+										args: { name: d.name },
+										callback: loadPersonalDocs,
+										error: (err) => window.ProjectWikiUI.showAlert(window.ProjectWikiUI.extractErrorMessage(err, 'Could not delete document.'), 'red')
+									});
+								}
+							});
+						});
+						el.appendChild(row);
+					});
+				},
+				error: function (err) {
+					const el = document.getElementById('pw-personal-docs');
+					const msg = window.ProjectWikiUI.extractErrorMessage(err, 'Unable to load personal documents.');
+					el.innerHTML = `<p class="text-muted">${frappe.utils.escape_html(msg)}</p>`;
+				}
+			});
+		}
+		let lastPersonalFetchAt = 0;
+		function loadSharedDocs() {
+			frappe.call({
+				method: 'project_wiki.api.documents.get_shared_with_me',
+				callback: function (r) {
+					const el = document.getElementById('pw-shared-docs');
+					const docs = r.message || [];
+					if (!docs.length) {
+						el.innerHTML = '<p class="text-muted">No documents have been shared with you yet.</p>';
+						return;
+					}
+					el.innerHTML = '';
+					docs.forEach(d => {
+						const row = document.createElement('div');
+						row.className = 'pw-doc-item';
+						const docUrl = '/project-wiki/document?name=' + encodeURIComponent(d.name);
+						const cBadge = d.has_unseen_comment ? '<span class="pw-dot pw-dot-comment" title="New unseen comment"></span>' : '';
+						const sBadge = d.has_unseen_suggestion ? '<span class="pw-dot pw-dot-suggestion" title="New unseen suggestion"></span>' : '';
+						row.innerHTML = `
+						<a class="pw-doc-link" href="${docUrl}">
+							<div class="pw-doc-title">${frappe.utils.escape_html(d.title)}</div>
+							<div class="pw-doc-meta">Shared by ${frappe.utils.escape_html(d.shared_by_name || d.shared_by)} · ${d.project ? frappe.utils.escape_html(d.project) : 'Personal Doc'}</div>
+						</a>
+						<div class="pw-doc-right">
+							${cBadge}
+							${sBadge}
+							<a class="btn btn-default btn-xs pw-view-btn" href="${docUrl}&mode=view" title="View document read-only">View</a>
+							<span class="pw-pill">${frappe.utils.escape_html(d.permission_level)}</span>
+							<div class="pw-dots-wrap">
+								<button type="button" class="pw-dots-btn" title="Document options" aria-label="Document options">&#8942;</button>
+								<div class="pw-dots-menu">
+									<button type="button" class="pw-dots-item" data-act="open">Open</button>
+									<button type="button" class="pw-dots-item" data-act="download">Download (.docx)</button>
+								</div>
+							</div>
+						</div>
+					`;
+						const dotsBtn = row.querySelector('.pw-dots-btn');
+						const menu = row.querySelector('.pw-dots-menu');
+						dotsBtn.addEventListener('click', function (e) {
+							e.stopPropagation();
+							document.querySelectorAll('.pw-dots-menu.open').forEach(m => { if (m !== menu) m.classList.remove('open'); });
+							menu.classList.toggle('open');
+						});
+						menu.querySelector('[data-act="open"]').addEventListener('click', () => {
+							window.location.href = docUrl;
+						});
+						menu.querySelector('[data-act="download"]').addEventListener('click', () => {
+							menu.classList.remove('open');
+							window.location.href = '/api/method/project_wiki.api.documents.download_docx?name=' + encodeURIComponent(d.name);
+						});
+						el.appendChild(row);
+					});
+				},
+				error: function (err) {
+					const el = document.getElementById('pw-shared-docs');
+					const msg = window.ProjectWikiUI.extractErrorMessage(err, 'Unable to load shared documents.');
+					el.innerHTML = `<p class="text-muted">${frappe.utils.escape_html(msg)}</p>`;
+				}
+			});
+		}
+
+		function refreshAllLists() {
+			lastPersonalFetchAt = Date.now();
+			loadPersonalDocs();
+			loadSharedDocs();
+		}
+		refreshAllLists();
+
+		window.addEventListener('pageshow', function (e) {
+			if (e.persisted) refreshAllLists();
+		});
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'visible' && Date.now() - lastPersonalFetchAt > 2000) {
+				refreshAllLists();
+			}
+		});
+
+		document.getElementById('btn-new-personal').addEventListener('click', function () {
+			window.ProjectWikiUI.openModal({
+				title: 'New Personal Document',
+				subtitle: 'Private to your Personal Workspace unless explicitly shared with teammates.',
+				submitLabel: 'Create & Open',
+				fields: [
+					{
+						name: 'title',
+						label: 'Document Title',
+						type: 'text',
+						required: true,
+						placeholder: 'e.g. Sprint Notes, Architecture Draft...',
+					}
+				],
+				onSubmit: (vals, ctx) => {
+					ctx.setBusy(true, 'Creating...');
+					frappe.call({
+						method: 'project_wiki.api.documents.save_document',
+						args: { title: vals.title.trim(), is_personal: 1, content: '<p></p>' },
+						callback: function (r) {
+							if (r.message) {
+								ctx.close();
+								window.location.href = '/project-wiki/document?name=' + encodeURIComponent(r.message.name);
+							}
+						},
+						error: function (err) {
+							ctx.setBusy(false);
+							ctx.showError(window.ProjectWikiUI.extractErrorMessage(err, 'Could not create personal document.'));
+						}
+					});
+				}
+			});
+		});
+	});
+</script>
+{% endblock %}

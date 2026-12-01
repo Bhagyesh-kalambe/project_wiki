@@ -1,0 +1,124 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-01-01 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "document",
+  "suggested_by",
+  "summary",
+  "status",
+  "column_break_1",
+  "base_version",
+  "reviewed_by",
+  "review_note",
+  "section_break_proposed",
+  "proposed_title",
+  "proposed_content",
+  "proposed_content_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "document",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Document",
+   "options": "Wiki Document",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "suggested_by",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Suggested By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "summary",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Summary",
+   "reqd": 1
+  },
+  {
+   "default": "Open",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Open\nAccepted\nRejected"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "base_version",
+   "fieldtype": "Int",
+   "label": "Base Version"
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "review_note",
+   "fieldtype": "Small Text",
+   "label": "Review Note"
+  },
+  {
+   "fieldname": "section_break_proposed",
+   "fieldtype": "Section Break",
+   "label": "Proposed Modification"
+  },
+  {
+   "fieldname": "proposed_title",
+   "fieldtype": "Data",
+   "label": "Proposed Title"
+  },
+  {
+   "fieldname": "proposed_content",
+   "fieldtype": "Long Text",
+   "label": "Proposed Content",
+   "reqd": 1
+  },
+  {
+   "fieldname": "proposed_content_json",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Proposed Content JSON"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-01-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Project Wiki",
+ "name": "Wiki Document Suggestion",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "role": "Desk User",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

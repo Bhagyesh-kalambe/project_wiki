@@ -1,0 +1,160 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-01-01 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "project",
+  "user",
+  "employee_id",
+  "employee_name",
+  "column_break_1",
+  "project_role",
+  "wiki_access_level",
+  "role_id",
+  "mapping_key",
+  "section_break_2",
+  "still_involved",
+  "start_date",
+  "end_date",
+  "column_break_3",
+  "actual_designation",
+  "project_current_status"
+ ],
+ "fields": [
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Project",
+   "options": "Wiki Project",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "User",
+   "options": "User",
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee_id",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Employee ID",
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "project_role",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Project Role"
+  },
+  {
+   "default": "Viewer",
+   "fieldname": "wiki_access_level",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Wiki Access Level",
+   "options": "Manager\nEditor\nContributor\nViewer"
+  },
+  {
+   "fieldname": "role_id",
+   "fieldtype": "Int",
+   "label": "Role ID"
+  },
+  {
+   "fieldname": "mapping_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Mapping Key",
+   "unique": 1
+  },
+  {
+   "fieldname": "section_break_2",
+   "fieldtype": "Section Break",
+   "label": "Involvement"
+  },
+  {
+   "default": "1",
+   "fieldname": "still_involved",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Still Involved"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start Date"
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "End Date"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "actual_designation",
+   "fieldtype": "Data",
+   "label": "Actual Designation"
+  },
+  {
+   "fieldname": "project_current_status",
+   "fieldtype": "Data",
+   "label": "Project Current Status"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-01-01 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Project Wiki",
+ "name": "Wiki Project Member",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Knowledge Base Editor"
+  },
+  {
+   "read": 1,
+   "role": "Knowledge Base Contributor"
+  },
+  {
+   "read": 1,
+   "role": "Desk User"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

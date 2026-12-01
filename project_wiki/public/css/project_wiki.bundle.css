@@ -1,0 +1,203 @@
+body[data-path^="project-wiki"] .navbar,
+body[data-path^="/project-wiki"] .navbar {
+	overflow: visible;
+}
+
+body[data-path^="project-wiki"] .navbar > .container,
+body[data-path^="/project-wiki"] .navbar > .container {
+	width: 100%;
+	max-width: 100%;
+	padding-left: clamp(16px, 3vw, 40px);
+	padding-right: clamp(16px, 3vw, 40px);
+}
+
+body[data-path^="project-wiki"] .navbar .navbar-brand,
+body[data-path^="/project-wiki"] .navbar .navbar-brand {
+	font-weight: 700;
+	color: #0f172a;
+}
+
+body[data-path^="project-wiki"] .navbar .navbar-nav.ml-auto,
+body[data-path^="/project-wiki"] .navbar .navbar-nav.ml-auto {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.pw-notif-wrap {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+}
+
+.pw-notif-btn {
+	position: relative;
+	border: 1px solid #e2e8f0;
+	background: #ffffff;
+	color: #334155;
+	border-radius: 8px;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	transition: background 0.15s, border-color 0.15s;
+}
+
+.pw-notif-btn:hover {
+	background: #f8fafc;
+	border-color: #cbd5e1;
+	color: #0f172a;
+}
+
+.pw-notif-count {
+	position: absolute;
+	top: -5px;
+	right: -5px;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: #ef4444;
+	color: #ffffff;
+	font-size: 10.5px;
+	font-weight: 700;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	line-height: 1;
+	box-shadow: 0 0 0 2px #ffffff;
+}
+
+.pw-notif-dropdown {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	width: 360px;
+	max-width: 92vw;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+	z-index: 1080;
+	overflow: hidden;
+	text-align: left;
+}
+
+@media (max-width: 576px) {
+	.pw-notif-dropdown {
+		right: -44px;
+		width: min(340px, 92vw);
+	}
+}
+
+.pw-notif-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 11px 14px;
+	border-bottom: 1px solid #e2e8f0;
+	font-weight: 700;
+	font-size: 13.5px;
+	color: #0f172a;
+	background: #f8fafc;
+}
+
+.pw-notif-mark-all {
+	border: none;
+	background: transparent;
+	color: #2563eb;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	padding: 0;
+}
+
+.pw-notif-mark-all:hover {
+	text-decoration: underline;
+}
+
+.pw-notif-list {
+	max-height: 380px;
+	overflow-y: auto;
+}
+
+.pw-notif-empty {
+	padding: 28px 16px;
+	text-align: center;
+	color: #64748b;
+	font-size: 13px;
+}
+
+.pw-notif-item {
+	display: block;
+	padding: 11px 14px;
+	border-bottom: 1px solid #f1f5f9;
+	text-decoration: none;
+	color: inherit;
+	transition: background 0.12s;
+}
+
+.pw-notif-item:hover {
+	background: #f8fafc;
+	text-decoration: none;
+	color: inherit;
+}
+
+.pw-notif-item.unread {
+	background: #f0f7ff;
+}
+
+.pw-notif-meta-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	margin-top: 5px;
+}
+
+.pw-notif-proj {
+	font-size: 11.5px;
+	font-weight: 500;
+	color: #475569;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.pw-notif-time {
+	font-size: 11px;
+	color: #94a3b8;
+	flex-shrink: 0;
+}
+
+.pw-notif-title {
+	font-size: 12.8px;
+	font-weight: 600;
+	color: #0f172a;
+	line-height: 1.35;
+}
+
+.footer-powered {
+	display: none !important;
+}
+
+.pw-view-btn {
+	font-size: 12px;
+	font-weight: 600;
+	padding: 3px 10px;
+	border-radius: 6px;
+	border: 1px solid #cbd5e1;
+	background: #ffffff;
+	color: #334155;
+	text-decoration: none;
+	line-height: 1.4;
+}
+
+.pw-view-btn:hover {
+	background: #f1f5f9;
+	color: #0f172a;
+	text-decoration: none;
+}

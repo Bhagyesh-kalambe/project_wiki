@@ -1,0 +1,219 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Project Wiki{% endblock %}
+
+{% block page_content %}
+<div id="project-wiki-app" class="pw-container">
+	<div class="pw-topbar">
+		<div>
+			<p class="pw-subtitle">Welcome, <strong class="pw-username">{{ user_fullname | e }}</strong> — Select a project workspace or open your personal notes</p>
+		</div>
+		<div class="pw-topbar-actions">
+			<a href="/project-wiki/personal" class="btn btn-default btn-sm">Personal Workspace</a>
+			{% if is_sys_mgr %}
+			<button type="button" class="btn btn-primary btn-sm" id="btn-sync-promot">Sync PROMOT Data</button>
+			{% endif %}
+		</div>
+	</div>
+
+	<div class="pw-filters">
+		<div class="pw-search-box">
+			<svg class="pw-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<circle cx="11" cy="11" r="8"></circle>
+				<line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+			</svg>
+			<input type="text" id="pw-search" class="form-control pw-search-input" placeholder="Search by project name..." />
+		</div>
+	</div>
+
+	<div id="pw-loading" class="pw-state-box">Loading your projects...</div>
+	<div id="pw-projects-grid" class="pw-projects-grid" style="display:none;"></div>
+	<div id="pw-empty" class="pw-state-box" style="display:none;">
+		<h3>No assigned projects found</h3>
+		<p>You currently have no active project assignments. You can still use your <a href="/project-wiki/personal">Personal Workspace</a>.</p>
+	</div>
+</div>
+
+<style>
+.pw-container { width: 100%; max-width: 100%; margin: 0 auto; padding: 24px clamp(16px, 3vw, 40px); box-sizing: border-box; }
+.pw-topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.pw-subtitle { margin: 0; color: #64748b; font-size: 0.95rem; }
+.pw-username { color: #0f172a; font-weight: 700; }
+.pw-topbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pw-filters { margin-bottom: 20px; }
+.pw-search-box { position: relative; width: 100%; max-width: 420px; }
+.pw-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; pointer-events: none; }
+.pw-search-input {
+	height: 38px;
+	padding-left: 36px;
+	padding-right: 12px;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	background: #ffffff;
+	font-size: 0.92rem;
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+	transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pw-search-input:focus {
+	border-color: #2563eb;
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+	outline: none;
+}
+.pw-projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; width: 100%; }
+.pw-project-card {
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	padding: 18px;
+	background: #ffffff;
+	text-decoration: none;
+	color: inherit;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+}
+.pw-project-card:hover { box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); transform: translateY(-2px); border-color: #93c5fd; text-decoration: none; color: inherit; }
+.pw-project-card h3 { margin: 0 0 6px; font-size: 1.05rem; font-weight: 600; color: #0f172a; }
+.pw-project-code { font-size: 0.82rem; color: #64748b; margin-bottom: 10px; font-family: monospace; }
+.pw-project-leaders { font-size: 0.83rem; color: #334155; margin-bottom: 12px; display: flex; flex-direction: column; gap: 3px; }
+.pw-project-leaders span strong { color: #0f172a; font-weight: 600; }
+.pw-project-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 0.8rem; color: #475569; }
+.pw-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-weight: 600; font-size: 0.76rem; }
+.pw-badge-manager { background: #dbeafe; color: #1d4ed8; }
+.pw-badge-editor { background: #dcfce7; color: #15803d; }
+.pw-badge-contributor { background: #ffedd5; color: #c2410c; }
+.pw-badge-viewer { background: #f3e8ff; color: #7e22ce; }
+.pw-state-box { text-align: center; padding: 60px 20px; color: #64748b; border: 1px dashed #cbd5e1; border-radius: 10px; }
+</style>
+{% endblock %}
+
+{% block script %}
+<script>
+frappe.ready(function() {
+	let allProjects = [];
+
+	function renderProjects() {
+		const q = (document.getElementById('pw-search').value || '').trim().toLowerCase();
+
+		const filtered = allProjects.filter(function(p) {
+			if (q) {
+				return (p.project_name || '').toLowerCase().includes(q);
+			}
+			return true;
+		});
+
+		const grid = document.getElementById('pw-projects-grid');
+		const empty = document.getElementById('pw-empty');
+		grid.innerHTML = '';
+
+		if (!filtered.length) {
+			grid.style.display = 'none';
+			empty.style.display = 'block';
+			return;
+		}
+		empty.style.display = 'none';
+		grid.style.display = 'grid';
+
+		filtered.forEach(function(p) {
+			const card = document.createElement('a');
+			card.className = 'pw-project-card';
+			card.href = '/project-wiki/project?name=' + encodeURIComponent(p.name);
+			card.innerHTML = `
+				<div>
+					<h3>${frappe.utils.escape_html(p.project_name)}</h3>
+					<div class="pw-project-code">${frappe.utils.escape_html(p.project_code || '')}</div>
+					<div class="pw-project-leaders">
+						<span><strong>PM:</strong> ${frappe.utils.escape_html(p.pm_name || 'Not assigned')}</span>
+						<span><strong>OIC:</strong> ${frappe.utils.escape_html(p.oic_name || 'Not assigned')}</span>
+					</div>
+				</div>
+				<div class="pw-project-meta">
+					${p.vertical ? `<span>${frappe.utils.escape_html(p.vertical)}</span>` : ''}
+					${p.phase ? `<span>${p.vertical ? '· ' : ''}${frappe.utils.escape_html(p.phase)}</span>` : ''}
+				</div>
+			`;
+			grid.appendChild(card);
+		});
+	}
+
+	function loadProjects() {
+		frappe.call({
+			method: 'project_wiki.api.projects.get_my_projects',
+			callback: function(r) {
+				document.getElementById('pw-loading').style.display = 'none';
+				allProjects = r.message || [];
+				renderProjects();
+			},
+			error: function(r) {
+				document.getElementById('pw-loading').style.display = 'none';
+				const empty = document.getElementById('pw-empty');
+				const msg = window.ProjectWikiUI
+					? window.ProjectWikiUI.extractErrorMessage(r, 'Unable to load projects right now.')
+					: 'Unable to load projects right now.';
+				empty.innerHTML = `<h3>Unable to load projects</h3><p>${frappe.utils.escape_html(msg)}</p>`;
+				empty.style.display = 'block';
+			}
+		});
+	}
+
+	document.getElementById('pw-search').addEventListener('input', renderProjects);
+
+	const syncBtn = document.getElementById('btn-sync-promot');
+	if (syncBtn) {
+		function pollSyncStatus() {
+			setTimeout(function() {
+				frappe.call({
+					method: 'project_wiki.api.sync.promot_sync.get_sync_status',
+					callback: function(r) {
+						const st = r.message || {};
+						if (st.status === 'RUNNING') {
+							pollSyncStatus();
+							return;
+						}
+						syncBtn.disabled = false;
+						syncBtn.textContent = 'Sync PROMOT Data';
+						if (st.status === 'SUCCESS') {
+							frappe.show_alert({ message: 'PROMOT sync completed!', indicator: 'green' });
+							loadProjects();
+						} else if (st.status === 'FAILED') {
+							frappe.show_alert({ message: 'PROMOT sync failed. Check Error Log.', indicator: 'red' });
+						}
+					},
+					error: function() {
+						syncBtn.disabled = false;
+						syncBtn.textContent = 'Sync PROMOT Data';
+					}
+				});
+			}, 3000);
+		}
+
+		syncBtn.addEventListener('click', function() {
+			syncBtn.disabled = true;
+			syncBtn.textContent = 'Syncing...';
+			frappe.call({
+				method: 'project_wiki.api.sync.promot_sync.trigger_sync',
+				args: { dry_run: 0 },
+				callback: function(r) {
+					const res = r.message || {};
+					if (res.status === 'QUEUED' || res.status === 'RUNNING') {
+						frappe.show_alert({ message: res.message || 'PROMOT sync running in background...', indicator: 'blue' });
+						pollSyncStatus();
+					} else {
+						syncBtn.disabled = false;
+						syncBtn.textContent = 'Sync PROMOT Data';
+						frappe.show_alert({ message: 'PROMOT sync completed!', indicator: 'green' });
+						loadProjects();
+					}
+				},
+				error: function() {
+					syncBtn.disabled = false;
+					syncBtn.textContent = 'Sync PROMOT Data';
+				}
+			});
+		});
+	}
+
+	loadProjects();
+});
+</script>
+{% endblock %}
